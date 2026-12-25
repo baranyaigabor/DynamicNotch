@@ -24,12 +24,17 @@ struct NotchGeometry: Equatable {
     init(screen: NSScreen, externalStyle: ExternalStyle) {
         let inset = screen.safeAreaInsets.top
         if inset > 0 {
-            let left = screen.auxiliaryTopLeftArea?.width ?? 0
-            let right = screen.auxiliaryTopRightArea?.width ?? 0
-            let width = left > 0 && right > 0 ? screen.frame.width - left - right : 200
-            self.init(mode: .notch, screenFrame: screen.frame, restingSize: CGSize(width: width, height: inset))
+            // Built-in notch: draw the measured size and keep it for displays that cannot be measured.
+            let measured = NotchModel.measure(screen)
+            if let measured {
+                NotchModel.remember(measured, model: NotchModel.currentModel, defaults: .standard)
+            }
+            let size = measured?.size ?? CGSize(width: 200, height: inset)
+            self.init(mode: .notch, screenFrame: screen.frame, restingSize: size)
         } else if externalStyle == .notch {
-            self.init(mode: .notch, screenFrame: screen.frame, restingSize: CGSize(width: 190, height: 32))
+            // External display drawn as a notch: attached built-in measurement, then saved, table, default.
+            let size = NotchModel.resolve(attached: NotchModel.attachedNotch(), model: NotchModel.currentModel, defaults: .standard)
+            self.init(mode: .notch, screenFrame: screen.frame, restingSize: size)
         } else {
             self.init(mode: .island, screenFrame: screen.frame, restingSize: CGSize(width: 120, height: 28))
         }

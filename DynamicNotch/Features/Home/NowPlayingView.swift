@@ -7,6 +7,13 @@ struct NowPlayingView: View {
     private var media: MediaRemoteService { services.media }
 
     var body: some View {
+        content
+            .onAppear(perform: updateLyrics)
+            .onChange(of: media.nowPlaying) { _, _ in updateLyrics() }
+            .onChange(of: services.settings.onlineLyrics) { _, _ in updateLyrics() }
+    }
+
+    @ViewBuilder private var content: some View {
         if let item = media.nowPlaying {
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
@@ -16,7 +23,7 @@ struct NowPlayingView: View {
                         if !item.artist.isEmpty {
                             Text(item.artist).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                         }
-                        lyricsStatus
+                        lyricsRow(item)
                     }
                     Spacer(minLength: 0)
                 }
@@ -46,21 +53,28 @@ struct NowPlayingView: View {
         .accessibilityLabel("Open player")
     }
 
-    @ViewBuilder private var lyricsStatus: some View {
-        switch media.lyrics {
-        case .unknown: EmptyView()
-        case .available: Label("Lyrics available", systemImage: "quote.bubble.fill").modifier(LyricsStyle())
-        case .unavailable: Label("No lyrics", systemImage: "quote.bubble").modifier(LyricsStyle())
+    @ViewBuilder private func lyricsRow(_ item: NowPlaying) -> some View {
+        switch services.lyrics.state {
+        case .synced(let lines): LyricLineView(lines: lines, item: item)
+        case .plain: Label("Lyrics available", systemImage: "quote.bubble.fill").modifier(LyricsStyle())
+        case .unavailable where services.settings.onlineLyrics && LyricsService.isMusicPlayer(item.bundleID):
+            Label("No lyrics", systemImage: "quote.bubble").modifier(LyricsStyle())
+        case .off, .loading, .unavailable: EmptyView()
         }
+    }
+
+    private func updateLyrics() {
+        services.lyrics.update(isEnabled: services.settings.onlineLyrics, nowPlaying: media.nowPlaying)
     }
 
     private func controls(_ item: NowPlaying) -> some View {
         HStack(spacing: 0) {
             control(item.repeatMode == .track ? "repeat.1" : "repeat", "Repeat", tint: item.repeatMode == .off ? .secondary : .blue) { media.cycleRepeat() }
+                .disabled(!item.isElected)
             Spacer()
             control("backward.fill", "Previous", size: 16) { media.previous() }.disabled(!item.supports(.previous))
             Spacer()
-            control(item.isPlaying ? "pause.fill" : "play.fill", item.isPlaying ? "Pause" : "Play", size: 22) { media.togglePlayPause() }
+            control(item.isPlaying ? "pause.fill" : "play.fill", item.isControllable ? (item.isPlaying ? "Pause" : "Play") : "Open player", size: 22) { media.togglePlayPause() }
                 .contentTransition(.symbolEffect(.replace))
             Spacer()
             control("forward.fill", "Next", size: 16) { media.next() }.disabled(!item.supports(.next))
@@ -85,6 +99,39 @@ struct NowPlayingView: View {
 private struct LyricsStyle: ViewModifier {
     func body(content: Content) -> some View {
         content.font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary).labelStyle(.titleAndIcon)
+    }
+}
+
+/// The lyric line for the current position. Wakes only at upcoming line starts, and only while playing.
+private struct LyricLineView: View {
+    let lines: [LyricsService.LyricLine]
+    let item: NowPlaying
+
+    var body: some View {
+        if item.isPlaying && item.timestamp != .distantPast {
+            TimelineView(.explicit(upcomingDates)) { context in
+                text(at: item.elapsed(at: context.date))
+            }
+        } else {
+            text(at: item.elapsed(at: .now))
+        }
+    }
+
+    /// Wall-clock moments at which the lines after the current position start.
+    private var upcomingDates: [Date] {
+        let rate = item.rate > 0 ? item.rate : 1
+        let first = (LyricsService.lineIndex(in: lines, at: item.elapsed(at: .now)) ?? -1) + 1
+        return lines[first...].map { item.timestamp.addingTimeInterval(($0.time - item.elapsed) / rate) }
+    }
+
+    private func text(at seconds: Double) -> some View {
+        let line = LyricsService.lineIndex(in: lines, at: seconds).map { lines[$0].text } ?? ""
+        return Text(line.isEmpty ? " " : line)
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .contentTransition(.opacity)
+            .animation(.easeInOut(duration: 0.35), value: line)
     }
 }
 

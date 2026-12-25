@@ -38,7 +38,8 @@ final class AppSettings {
     var hidesInFullscreen: Bool { didSet { save(hidesInFullscreen, "hidesInFullscreen") } }
 
     var media: Bool { didSet { save(media, "media") } }
-    var lyricsStatus: Bool { didSet { save(lyricsStatus, "lyricsStatus") } }
+    /// Sends the track title, artist, album and length to LRCLIB. Off by default because it uses the network.
+    var onlineLyrics: Bool { didSet { save(onlineLyrics, "onlineLyrics") } }
     var calendar: Bool { didSet { save(calendar, "calendar") } }
     var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
     var opensOnDrag: Bool { didSet { save(opensOnDrag, "opensOnDrag") } }
@@ -51,8 +52,6 @@ final class AppSettings {
     var siriDocking: Bool { didSet { save(siriDocking, "siriDocking") } }
     var siriAura: Bool { didSet { save(siriAura, "siriAura") } }
     var menuBarBridge: Bool { didSet { save(menuBarBridge, "menuBarBridge") } }
-    /// Modules that trigger a system prompt stay off until onboarding is finished.
-    var onboardingDone: Bool { didSet { save(onboardingDone, "onboardingDone") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -68,7 +67,7 @@ final class AppSettings {
         hoverDelay = defaults.object(forKey: "hoverDelay") == nil ? 0.18 : defaults.double(forKey: "hoverDelay")
         hidesInFullscreen = flag("hidesInFullscreen")
         media = flag("media")
-        lyricsStatus = flag("lyricsStatus", false)
+        onlineLyrics = flag("onlineLyrics", false)
         calendar = flag("calendar")
         meetingCountdown = flag("meetingCountdown")
         opensOnDrag = flag("opensOnDrag")
@@ -81,7 +80,6 @@ final class AppSettings {
         siriDocking = flag("siriDocking")
         siriAura = flag("siriAura")
         menuBarBridge = flag("menuBarBridge", false)
-        onboardingDone = flag("onboardingDone", false)
     }
 
     private func save(_ value: Any, _ key: String) {

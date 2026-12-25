@@ -77,4 +77,13 @@ struct StateTests {
         let origin = CampoDockingService.dockedOrigin(panel: CGSize(width: 520, height: 137), display: CGRect(x: 2560, y: -263, width: 1080, height: 1920), surfaceBottom: 48)
         #expect(origin == CGPoint(x: 2840, y: -207))
     }
+
+    @Test func siriPhasesFollowTheCanvasAnimation() {
+        typealias Service = CampoDockingService
+        #expect(Service.nextPhase(.closed, isCanvas: true) == .opening)
+        #expect(Service.nextPhase(.opening, isCanvas: false) == .open)
+        #expect(Service.nextPhase(.open, isCanvas: true) == .closing)
+        // Closing reports the canvas several times and must not open again.
+        #expect(Service.nextPhase(.closing, isCanvas: true) == .closing)
+    }
 }

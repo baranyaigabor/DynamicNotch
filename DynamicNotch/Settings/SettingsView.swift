@@ -57,9 +57,9 @@ private struct ModuleSettings: View {
         Form {
             Section("Home") {
                 Toggle("Now Playing", isOn: $settings.media)
-                Toggle(isOn: $settings.lyricsStatus) {
-                    Text("Lyrics status")
-                    Text("Asks Apple Music whether the song has lyrics. Needs Automation access.")
+                Toggle(isOn: $settings.onlineLyrics) {
+                    Text("Lyrics")
+                    Text("Sends the song title, artist, album and length to lrclib.net. Only for music apps.")
                 }
                 Toggle("Calendar", isOn: $settings.calendar)
                 Toggle("Meeting countdown with Join button", isOn: $settings.meetingCountdown)

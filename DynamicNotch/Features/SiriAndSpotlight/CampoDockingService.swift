@@ -24,6 +24,9 @@ final class CampoDockingService {
     private var recheck: Task<Void, Never>?
     private var dock: Dock?
     private var dockedPID: pid_t?
+    private var phase = Phase.closed
+    /// Last real panel width, used while the next one is still opening.
+    private var panelWidth: CGFloat = 520
 
     func start() {
         guard workspaceTokens.isEmpty, AXIsProcessTrusted() else { return }
@@ -41,6 +44,7 @@ final class CampoDockingService {
         workspaceTokens = []
         observers = [:]
         recheck?.cancel()
+        phase = .closed
         update(nil, pid: nil)
     }
 
@@ -71,42 +75,56 @@ final class CampoDockingService {
     }
 
     private func evaluate(_ pid: pid_t, _ showsAura: Bool) {
-        guard let observer = observers[pid] else { return }
-        let panel = Self.visiblePanel(of: pid)
-        guard let panel, let window = Self.window(of: observer.application, matching: panel),
-              let screen = NSScreen.screens.first(where: { $0.displayID.map { CGDisplayBounds($0).contains(CGPoint(x: panel.midX, y: panel.midY)) } ?? false }),
+        guard let observer = observers[pid], dockedPID == nil || dockedPID == pid else { return }
+        // Accessibility reports a resize before the window list does, so geometry comes
+        // from there. Only visibility needs the window list: a hidden panel stays alive.
+        guard let window = Self.floatingWindow(of: observer.application), Self.isVisible(pid),
+              let size = window.size, let origin = window.position,
+              let screen = NSScreen.screens.first(where: { $0.displayID.map { CGDisplayBounds($0).contains(CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2)) } ?? false }),
               let displayID = screen.displayID else {
+            phase = .closed
             if dockedPID == pid { update(nil, pid: nil) }
             return
         }
-        update(Dock(displayID: displayID, width: panel.width, showsAura: showsAura), pid: pid)
         let display = CGDisplayBounds(displayID)
-        let target = Self.dockedOrigin(panel: panel.size, display: display, surfaceBottom: surfaceBottom?(displayID) ?? 0)
-        if hypot(panel.minX - target.x, panel.minY - target.y) > 1 { window.move(to: target) }
+        phase = Self.nextPhase(phase, isCanvas: size.width > display.width * 0.8)
+        switch phase {
+        case .closed, .closing:
+            update(nil, pid: nil)
+        case .opening:
+            update(Dock(displayID: displayID, width: panelWidth, showsAura: showsAura), pid: pid)
+        case .open:
+            panelWidth = size.width
+            update(Dock(displayID: displayID, width: size.width, showsAura: showsAura), pid: pid)
+            let target = Self.dockedOrigin(panel: size, display: display, surfaceBottom: surfaceBottom?(displayID) ?? 0)
+            if hypot(origin.x - target.x, origin.y - target.y) > 1 { window.move(to: target) }
+        }
+    }
+
+    enum Phase { case closed, opening, open, closing }
+
+    /// Siri animates inside a transparent window as wide as the display. It shows that
+    /// canvas first, shrinks to the real panel, and returns to the canvas to close.
+    nonisolated static func nextPhase(_ phase: Phase, isCanvas: Bool) -> Phase {
+        guard isCanvas else { return .open }
+        switch phase {
+        case .closed, .opening: return .opening
+        case .open, .closing: return .closing
+        }
     }
 
     nonisolated static func dockedOrigin(panel: CGSize, display: CGRect, surfaceBottom: CGFloat) -> CGPoint {
         CGPoint(x: (display.midX - panel.width / 2).rounded(), y: (display.minY + surfaceBottom + 8).rounded())
     }
 
-    /// Floating panels only (layer > 0): the regular Siri AI app window stays where it is.
-    private static func visiblePanel(of pid: pid_t) -> CGRect? {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        return windows.lazy.compactMap { info -> CGRect? in
-            guard info[kCGWindowOwnerPID as String] as? pid_t == pid, (info[kCGWindowLayer as String] as? Int ?? 0) > 0,
-                  (info[kCGWindowAlpha as String] as? Double ?? 0) > 0.05,
-                  let bounds = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds),
-                  rect.width >= 200, rect.height >= 40 else { return nil }
-            return rect
-        }.first
+    /// The regular Siri AI app window is a standard window and stays where it is.
+    private static func floatingWindow(of application: AXUIElement) -> AXUIElement? {
+        application.elements(kAXWindowsAttribute).first { $0.string(kAXSubroleAttribute) != kAXStandardWindowSubrole }
     }
 
-    private static func window(of application: AXUIElement, matching rect: CGRect) -> AXUIElement? {
-        let candidates = application.elements(kAXWindowsAttribute) + [application.element(kAXFocusedWindowAttribute)].compactMap(\.self)
-        return candidates.first { window in
-            guard let size = window.size else { return false }
-            return abs(size.width - rect.width) < 2 && abs(size.height - rect.height) < 2
-        }
+    private static func isVisible(_ pid: pid_t) -> Bool {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.contains { $0[kCGWindowOwnerPID as String] as? pid_t == pid && ($0[kCGWindowLayer as String] as? Int ?? 0) > 0 }
     }
 
     private func update(_ new: Dock?, pid: pid_t?) {

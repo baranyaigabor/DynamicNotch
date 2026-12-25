@@ -5,23 +5,18 @@ import os
 /// changes over stdout. If it cannot run, Music and Spotify notifications take over.
 @MainActor @Observable
 final class MediaRemoteService {
-    enum Lyrics: Equatable { case unknown, available, unavailable }
-
     private(set) var nowPlaying: NowPlaying?
     private(set) var artwork: CGImage?
     private(set) var sourceIcon: NSImage?
-    private(set) var lyrics = Lyrics.unknown
     private(set) var isFallback = false
 
     @ObservationIgnored var onChange: (() -> Void)?
-    @ObservationIgnored var checksLyrics = false { didSet { if checksLyrics != oldValue { updateLyrics() } } }
     @ObservationIgnored private var process: Process?
     @ObservationIgnored private var restart: Task<Void, Never>?
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var running = false
     @ObservationIgnored private var fallbackTokens: [NSObjectProtocol] = []
     @ObservationIgnored private var iconBundleID: String?
-    @ObservationIgnored private var lyricsKey: String?
     @ObservationIgnored private let log = Logger(subsystem: "com.dynamicnotch.app", category: "media")
 
     private static let musicID = "com.apple.Music", spotifyID = "com.spotify.client"
@@ -52,11 +47,21 @@ final class MediaRemoteService {
         return (script, frameworks + "/MediaRemoteAdapter.framework")
     }()
 
+    /// Follows whatever is audible, see Vendor/ActivePlayer.m.
+    private static func activePlayer() -> Process? {
+        guard let paths = adapterPaths, let script = Bundle.main.path(forResource: "active-player", ofType: "pl") else { return nil }
+        return perl([script, paths.framework])
+    }
+
     private static func adapter(_ arguments: [String]) -> Process? {
         guard let paths = adapterPaths else { return nil }
+        return perl([paths.script, paths.framework] + arguments)
+    }
+
+    private static func perl(_ arguments: [String]) -> Process {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        process.arguments = [paths.script, paths.framework] + arguments
+        process.arguments = arguments
         // ParentWatch.m ends the adapter together with this process, even after a crash.
         process.environment = ProcessInfo.processInfo.environment.merging(["DYNAMICNOTCH_PARENT_PID": String(getpid())]) { $1 }
         process.standardInput = FileHandle.nullDevice
@@ -65,7 +70,8 @@ final class MediaRemoteService {
     }
 
     private func launchStream() {
-        guard let process = Self.adapter(["stream", "--micros", "--debounce=80"]) else { return startFallback() }
+        // The upstream stream follows the elected player only, but is a safe second choice.
+        guard let process = failures < 2 ? Self.activePlayer() : Self.adapter(["stream", "--micros", "--debounce=80"]) else { return startFallback() }
         let pipe = Pipe(), decoder = AdapterStreamDecoder()
         process.standardOutput = pipe
         pipe.fileHandleForReading.readabilityHandler = { @Sendable [weak self] handle in
@@ -119,7 +125,6 @@ final class MediaRemoteService {
     }
 
     private func publish(_ new: NowPlaying?, artwork update: ArtworkUpdate) {
-        let trackChanged = new?.title != nowPlaying?.title || new?.artist != nowPlaying?.artist
         if new != nowPlaying { nowPlaying = new }
         switch update {
         case .image(let image): artwork = image
@@ -130,7 +135,6 @@ final class MediaRemoteService {
             iconBundleID = new?.bundleID
             sourceIcon = new?.bundleID.flatMap(Self.smallIcon)
         }
-        if trackChanged { updateLyrics() }
         onChange?()
     }
 
@@ -152,16 +156,21 @@ final class MediaRemoteService {
 
     // MARK: Commands
 
+    /// Sends an explicit play (0) or pause (1) to the displayed player. The displayed
+    /// state picks the command, so a stale state can no longer flip it back.
     func togglePlayPause() {
         guard var item = nowPlaying else { return }
-        // Freeze or restart the clock right away, the stream confirms later.
+        // Commanding it would pause or start another app instead, so bring it to the front.
+        guard item.isControllable else { return openSource() }
+        let command = item.playPauseCommand
+        // Freeze or restart the clock right away, the stream's next real value overrides this.
         let now = Date()
         item.elapsed = item.elapsed(at: now)
         item.timestamp = now
-        item.isPlaying.toggle()
+        item.isPlaying = command == .play
         nowPlaying = item
         onChange?()
-        send(.toggle, script: "playpause")
+        send(command, script: command == .play ? "play" : "pause")
     }
 
     func next() { send(.next, script: "next track") }
@@ -172,24 +181,24 @@ final class MediaRemoteService {
         item.elapsed = seconds
         item.timestamp = Date()
         nowPlaying = item
-        if isFallback { tell("set player position to \(Int(seconds))") } else { run(["seek", String(Int(seconds * 1_000_000))]) }
+        if usesScript { tell("set player position to \(Int(seconds))") } else { run(["seek", String(Int(seconds * 1_000_000))]) }
     }
 
     func cycleRepeat() {
         guard var item = nowPlaying else { return }
         item.repeatMode = switch item.repeatMode { case .off: .playlist; case .playlist: .track; case .track: .off }
         nowPlaying = item
-        if !isFallback { run(["repeat", String(item.repeatMode.rawValue)]) }
+        if !usesScript { run(["repeat", String(item.repeatMode.rawValue)]) }
     }
 
     var canLike: Bool {
         guard let item = nowPlaying else { return false }
-        return item.commands.contains(MediaCommand.like.rawValue) || item.bundleID == Self.musicID
+        return item.isElected && item.commands.contains(MediaCommand.like.rawValue) || item.bundleID == Self.musicID
     }
 
     func toggleLike() {
         guard var item = nowPlaying, canLike else { return }
-        let viaMusic = !item.commands.contains(MediaCommand.like.rawValue)
+        let viaMusic = !item.isElected || !item.commands.contains(MediaCommand.like.rawValue)
         item.isLiked.toggle()
         nowPlaying = item
         if viaMusic { tell("set favorited of current track to \(item.isLiked)") } else { run(["send", String(MediaCommand.like.rawValue)]) }
@@ -200,8 +209,11 @@ final class MediaRemoteService {
         NSWorkspace.shared.openApplication(at: url, configuration: .init())
     }
 
+    /// Music and Spotify can be addressed directly when macOS elected another player.
+    private var usesScript: Bool { isFallback || nowPlaying?.isElected == false }
+
     private func send(_ command: MediaCommand, script: String) {
-        if isFallback { tell(script) } else { run(["send", String(command.rawValue)]) }
+        if usesScript { tell(script) } else { run(["send", String(command.rawValue)]) }
     }
 
     private func run(_ arguments: [String]) {
@@ -255,22 +267,6 @@ final class MediaRemoteService {
                 process.terminationHandler = nil
                 continuation.resume(returning: nil)
             }
-        }
-    }
-
-    // MARK: Lyrics
-
-    /// Only Apple Music exposes lyrics locally. Nothing is sent to a web service.
-    private func updateLyrics() {
-        guard checksLyrics, let item = nowPlaying else { lyrics = .unknown; return }
-        guard item.bundleID == Self.musicID else { lyrics = .unavailable; return }
-        let key = item.title + "\u{0}" + item.artist
-        lyricsKey = key
-        lyrics = .unknown
-        Task {
-            let count = await Self.appleScript("tell application id \"\(Self.musicID)\" to get length of (get lyrics of current track)")
-            guard lyricsKey == key, let count else { return }
-            lyrics = (Int(count.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0) > 0 ? .available : .unavailable
         }
     }
 
