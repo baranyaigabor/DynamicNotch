@@ -36,6 +36,17 @@ struct AdapterStreamTests {
     }
 }
 
+@MainActor
+struct CalendarPagingTests {
+    @Test func returnsToTodayAfterPaging() {
+        let service = CalendarService()
+        service.moveWeek(by: 3)
+        #expect(service.selectedDay != service.today)
+        service.returnToToday()
+        #expect(service.selectedDay == Calendar.current.startOfDay(for: .now))
+    }
+}
+
 struct CalendarTests {
     @Test func findsMeetingLinks() {
         #expect(MeetingLink.find(in: [nil, "Room 4", "Join: https://us02web.zoom.us/j/123?pwd=x now"])?.host() == "us02web.zoom.us")

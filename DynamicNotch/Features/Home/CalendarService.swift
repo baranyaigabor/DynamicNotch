@@ -94,6 +94,9 @@ final class CalendarService {
         selectedDay = Calendar.current.date(byAdding: .weekOfYear, value: value, to: selectedDay) ?? selectedDay
     }
 
+    /// Paging is temporary: the strip goes back to today when the panel closes.
+    func returnToToday() { selectedDay = Calendar.current.startOfDay(for: .now) }
+
     private func reload() {
         guard let end = Calendar.current.date(byAdding: .day, value: 1, to: selectedDay) else { return }
         let new = fetch(from: selectedDay, to: end).sorted {
