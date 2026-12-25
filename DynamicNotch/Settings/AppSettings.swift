@@ -38,7 +38,8 @@ final class AppSettings {
     var hidesInFullscreen: Bool { didSet { save(hidesInFullscreen, "hidesInFullscreen") } }
 
     var media: Bool { didSet { save(media, "media") } }
-    var lyricsStatus: Bool { didSet { save(lyricsStatus, "lyricsStatus") } }
+    /// Sends the track title, artist, album and length to LRCLIB. Off by default because it uses the network.
+    var onlineLyrics: Bool { didSet { save(onlineLyrics, "onlineLyrics") } }
     var calendar: Bool { didSet { save(calendar, "calendar") } }
     var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
     var opensOnDrag: Bool { didSet { save(opensOnDrag, "opensOnDrag") } }
@@ -68,7 +69,7 @@ final class AppSettings {
         hoverDelay = defaults.object(forKey: "hoverDelay") == nil ? 0.18 : defaults.double(forKey: "hoverDelay")
         hidesInFullscreen = flag("hidesInFullscreen")
         media = flag("media")
-        lyricsStatus = flag("lyricsStatus", false)
+        onlineLyrics = flag("onlineLyrics", false)
         calendar = flag("calendar")
         meetingCountdown = flag("meetingCountdown")
         opensOnDrag = flag("opensOnDrag")
