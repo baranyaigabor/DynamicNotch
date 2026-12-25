@@ -85,14 +85,15 @@ final class NotchContainerView: NSView {
         syncHover()
     }
 
-    /// Resizing under a resting pointer sends no enter/exit event, so check directly.
+    /// Always asks for the real pointer position: resizing sends no enter/exit event,
+    /// and an event may still belong to the previous, larger area.
     func syncHover() {
         guard let window else { return }
         report(hoverRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
     }
 
-    override func mouseEntered(with event: NSEvent) { report(true) }
-    override func mouseExited(with event: NSEvent) { report(false) }
+    override func mouseEntered(with event: NSEvent) { syncHover() }
+    override func mouseExited(with event: NSEvent) { syncHover() }
 
     private func report(_ inside: Bool) {
         guard inside != isInside else { return }

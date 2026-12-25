@@ -46,6 +46,9 @@ final class NotchWindowController {
         panel.close()
     }
 
+    /// Shows the panel when the app is opened again.
+    func reveal() { machine.expand() }
+
     func setHidden(_ hidden: Bool) {
         guard hidden != isHidden else { return }
         isHidden = hidden
@@ -76,9 +79,10 @@ final class NotchWindowController {
         panel.ignoresMouseEvents = state == .siriAura
         panel.setFrame(geometry.windowFrame(for: size), display: false)
         let surface = geometry.size(for: state, auraWidth: machine.auraWidth)
-        // The strip above a floating island counts too: the pointer rests at the screen edge.
-        container.hoverRect = CGRect(x: (size.width - surface.width) / 2, y: 0,
-                                   width: surface.width, height: surface.height + geometry.topGap)
+        // Exactly the black shape: no canvas, no gap above an island, no flared corners.
+        let flare = geometry.topRadius(for: state)
+        container.hoverRect = CGRect(x: (size.width - surface.width) / 2, y: geometry.topGap,
+                                   width: surface.width, height: surface.height).insetBy(dx: flare, dy: 0)
     }
 
     // MARK: Hover, click, swipe
@@ -86,10 +90,17 @@ final class NotchWindowController {
     private func hoverChanged(_ inside: Bool) {
         hoverTask?.cancel()
         if inside {
-            guard settings.opensOnHover, !machine.state.isExpanded else { return }
-            schedule(after: settings.hoverDelay) { $0.machine.expand() }
+            // A pressed button means the pointer is dragging something past the notch.
+            guard settings.opensOnHover, !machine.state.isExpanded, NSEvent.pressedMouseButtons == 0 else { return }
+            schedule(after: settings.hoverDelay) {
+                $0.container.syncHover()
+                if $0.container.isInside { $0.machine.expand() }
+            }
         } else if machine.state.isExpanded, !isDragging {
-            schedule(after: 0.3) { $0.machine.collapse() }
+            schedule(after: 0.05) {
+                $0.container.syncHover()
+                if !$0.container.isInside { $0.machine.collapse() }
+            }
         }
     }
 
@@ -112,7 +123,7 @@ final class NotchWindowController {
     func dragEnded() {
         guard isDragging else { return }
         isDragging = false
-        schedule(after: 0.8) {
+        schedule(after: 0.3) {
             $0.container.syncHover()
             if !$0.container.isInside { $0.machine.collapse() }
         }
