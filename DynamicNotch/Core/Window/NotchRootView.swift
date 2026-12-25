@@ -1,0 +1,146 @@
+import SwiftUI
+
+struct NotchRootView: View {
+    @Environment(AppServices.self) private var services
+    let machine: NotchStateMachine
+
+    var body: some View {
+        let geometry = machine.geometry
+        ZStack(alignment: .top) {
+            if case .split(_, let secondary) = machine.state {
+                SplitBubbleView(activity: secondary, size: geometry.bubbleSize)
+                    .offset(x: machine.size.width / 2 + NotchGeometry.bubbleGap + geometry.bubbleSize / 2)
+                    .transition(.offset(x: -(NotchGeometry.bubbleGap + geometry.bubbleSize)).combined(with: .scale(scale: 0.4)).combined(with: .opacity))
+            }
+            surface
+        }
+        .padding(.top, geometry.topGap)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder private var surface: some View {
+        let geometry = machine.geometry, state = machine.state
+        switch geometry.mode {
+        case .notch: island(NotchShape(topRadius: geometry.topRadius(for: state), bottomRadius: geometry.bottomRadius(for: state)))
+        case .island: island(PillShape(radius: geometry.bottomRadius(for: state)))
+        }
+    }
+
+    private func island(_ shape: some Shape) -> some View {
+        let state = machine.state, size = machine.size
+        let glass = services.settings.theme == .liquidGlass && state != .idle
+        return ZStack(alignment: .top) { content }
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .background { background(glass: glass) }
+            .clipShape(shape)
+            .overlay {
+                if glass {
+                    // Bright at the bottom rim, gone where the shape meets the screen edge.
+                    shape.stroke(LinearGradient(colors: [.white.opacity(machine.geometry.mode == .notch ? 0 : 0.10), .white.opacity(0.32)],
+                                                startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                }
+            }
+            .overlay {
+                if state == .siriAura, machine.showsAura {
+                    SiriAuraView(geometry: machine.geometry, isLowPower: services.power.isLowPower)
+                        .padding(-SiriAuraView.AuraView.margin)
+                        .transition(.opacity)
+                }
+            }
+            .contentShape(shape)
+            .onTapGesture { if !machine.state.isExpanded { machine.expand() } }
+            .accessibilityAction(named: "Open DynamicNotch") { machine.expand() }
+    }
+
+    /// Opaque black next to the camera, slightly translucent further down when open.
+    @ViewBuilder private func background(glass: Bool) -> some View {
+        if glass, machine.state.isExpanded {
+            ZStack {
+                BackdropBlur()
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.2),
+                                       .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
+            }
+        } else {
+            Color.black
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        let geometry = machine.geometry
+        let inset = geometry.topRadius(for: machine.state)
+        switch machine.state {
+        case .idle, .siriAura:
+            EmptyView()
+        case .compact(let activity), .split(let activity, _):
+            CompactPillView(activity: activity, cameraWidth: geometry.cameraWidth)
+                .padding(.horizontal, inset)
+                .frame(width: machine.size.width, height: machine.size.height)
+                .id(activity.kind)
+                .transition(IslandTransition())
+        case .hud(let type):
+            SystemHUDView(type: type, cameraWidth: geometry.cameraWidth)
+                .padding(.horizontal, inset)
+                .frame(width: machine.size.width, height: machine.size.height)
+                .transition(IslandTransition())
+        case .expanded(let tab):
+            ExpandedView(machine: machine, tab: tab)
+                .padding(.horizontal, inset)
+                // Laid out at the final size, so the text does not reflow while the shape grows.
+                .frame(width: machine.size.width, height: machine.size.height)
+                .transition(IslandTransition())
+        }
+    }
+}
+
+private struct ExpandedView: View {
+    @Environment(AppServices.self) private var services
+    let machine: NotchStateMachine
+    let tab: NotchTab
+    @State private var panel = HomePanel.calendar
+
+    var body: some View {
+        VStack(spacing: 6) {
+            header.frame(height: machine.geometry.headerHeight)
+            ZStack {
+                switch tab {
+                case .home: HomeView(panel: $panel).transition(IslandTransition())
+                case .shelf: ShelfView().transition(IslandTransition())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 14)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 4) {
+            ForEach(NotchTab.allCases, id: \.self) { item in
+                button(item.symbol, item.title, active: item == tab) { machine.expand(item) }
+                    .accessibilityAddTraits(item == tab ? .isSelected : [])
+            }
+            Spacer(minLength: machine.geometry.cameraWidth)
+            button("timer", "Timer", active: tab == .home && panel == .timer) {
+                panel = tab == .home && panel == .timer ? .calendar : .timer
+                machine.expand(.home)
+            }
+            button("gearshape.fill", "Settings", active: false) { machine.collapse(); services.showSettings() }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 2)
+    }
+
+    private func button(_ symbol: String, _ label: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(active ? .white : .secondary)
+                .frame(width: 34, height: 24)
+                .background(.white.opacity(active ? 0.16 : 0), in: .capsule)
+        }
+        .buttonStyle(IslandButtonStyle(cornerRadius: 12))
+        .accessibilityLabel(label)
+        .help(label)
+    }
+}
