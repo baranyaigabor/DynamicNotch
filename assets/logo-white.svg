@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Felső sáv + homorú notch -->
+  <path fill="#FFFFFF" d="M84 192 H428 V212 H356 C344 212 338 218 338 230 C338 242 330 248 318 248 H194 C182 248 174 242 174 230 C174 218 168 212 156 212 H84 V192 Z"/>
+  <!-- Alsó Dynamic Island kapszula -->
+  <rect x="158" y="268" width="196" height="58" rx="29" fill="#FFFFFF"/>
+</svg>
