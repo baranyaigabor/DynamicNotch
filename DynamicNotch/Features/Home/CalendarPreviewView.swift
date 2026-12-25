@@ -5,6 +5,10 @@ struct CalendarPreviewView: View {
     private var calendar: CalendarService { services.calendar }
 
     var body: some View {
+        content.onDisappear { calendar.returnToToday() }
+    }
+
+    @ViewBuilder private var content: some View {
         if !services.settings.calendar {
             message("calendar", "Calendar is off")
         } else if !calendar.isAuthorized {
