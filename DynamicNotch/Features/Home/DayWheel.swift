@@ -19,7 +19,12 @@ enum DayIndex {
 /// passes the middle gives a tap. Cells are created only while visible.
 struct DayWheel: View {
     @Environment(AppServices.self) private var services
-    @State private var centered: Int?
+    @State private var position: ScrollPosition
+    /// The day in the middle, read from the scroll offset.
+    @State private var centered: Int
+    /// Set while an animation runs, so the days it passes are not selected one by one.
+    @State private var target: Int?
+    @State private var isSettled = false
     private let days: ClosedRange<Int>
 
     private static let visibleDays = 7
@@ -32,6 +37,7 @@ struct DayWheel: View {
         let index = DayIndex.index(of: today)
         days = (index - Self.reach)...(index + Self.reach)
         _centered = State(initialValue: index)
+        _position = State(initialValue: ScrollPosition(id: index, anchor: .center))
     }
 
     var body: some View {
@@ -46,9 +52,20 @@ struct DayWheel: View {
                 .scrollTargetLayout()
             }
             .scrollIndicators(.never)
-            .scrollPosition(id: $centered, anchor: .center)
-            .defaultScrollAnchor(.center)
+            .scrollPosition($position, anchor: .center)
             .scrollTargetBehavior(.viewAligned)
+            .onScrollGeometryChange(for: Int?.self) { [first = days.lowerBound, count = days.count] geometry in
+                // From the whole content: a rounded cell width would drift over thousands of days.
+                let cell = geometry.contentSize.width / CGFloat(count)
+                return cell > 0 ? first + Int((geometry.visibleRect.midX / cell).rounded(.down)) : nil
+            } action: { _, index in
+                guard isSettled, let index, days.contains(index) else { return }
+                if let target { if index == target { self.target = nil } } else if index != centered { select(index) }
+            }
+            .onScrollPhaseChange { _, phase in
+                // A finger on the trackpad takes over from any running animation.
+                if phase == .interacting || phase == .idle { target = nil }
+            }
             .mask {
                 LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
                                        .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
@@ -57,10 +74,12 @@ struct DayWheel: View {
             arrow("chevron.right", "Next week", 7)
         }
         .frame(height: 40)
-        .onChange(of: centered) { _, index in
-            guard let index, index != DayIndex.index(of: calendar.selectedDay) else { return }
-            Haptics.tap(services.settings)
-            calendar.selectedDay = DayIndex.date(at: index)
+        // The lazy stack only estimates its first offset, which can be a day off.
+        // Nothing is selected until that is corrected.
+        .task {
+            position.scrollTo(id: centered, anchor: .center)
+            try? await Task.sleep(for: .milliseconds(200))
+            isSettled = true
         }
         // Changes from outside, such as midnight or the return to today.
         .onChange(of: calendar.selectedDay) { _, day in
@@ -70,7 +89,18 @@ struct DayWheel: View {
     }
 
     private func move(to index: Int) {
-        withAnimation(.smooth(duration: 0.35)) { centered = min(max(index, days.lowerBound), days.upperBound) }
+        guard index != centered, days.contains(index) else { return }
+        target = index
+        select(index)
+        withAnimation(.smooth(duration: 0.35)) { position.scrollTo(id: index, anchor: .center) }
+    }
+
+    private func select(_ index: Int) {
+        centered = index
+        let day = DayIndex.date(at: index)
+        guard day != calendar.selectedDay else { return }
+        Haptics.tap(services.settings)
+        calendar.selectedDay = day
     }
 
     private func cell(_ index: Int) -> some View {
@@ -96,7 +126,7 @@ struct DayWheel: View {
     }
 
     private func arrow(_ symbol: String, _ label: String, _ offset: Int) -> some View {
-        Button { move(to: (centered ?? DayIndex.index(of: calendar.selectedDay)) + offset) } label: {
+        Button { move(to: centered + offset) } label: {
             Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
                 .frame(width: 16, height: 34).contentShape(.rect)
         }
