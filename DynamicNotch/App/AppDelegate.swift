@@ -13,6 +13,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         withExtendedLifetime(delegate) { app.run() }
     }
 
+    /// Never visible for an accessory app, but it makes the standard shortcuts work in Settings.
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu(), item = NSMenuItem(), commands = NSMenu()
+        commands.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        commands.addItem(withTitle: "Quit DynamicNotch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.submenu = commands
+        menu.addItem(item)
+        return menu
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         services.reveal()
         return false
@@ -27,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return NSApp.terminate(nil)
         }
         #endif
+        NSApp.mainMenu = makeMenu()
         services.start()
         #if DEBUG
         if let state = UserDefaults.standard.string(forKey: "hold") { services.hold(state) }

@@ -21,7 +21,7 @@ final class AppServices {
     @ObservationIgnored private let fullscreen = FullscreenMonitor()
     @ObservationIgnored private var windows: [CGDirectDisplayID: NotchWindowController] = [:]
     @ObservationIgnored private var pausedMedia: Task<Void, Never>?
-    @ObservationIgnored private var utilityWindows: [String: UtilityWindow] = [:]
+    @ObservationIgnored private var settingsWindow: SettingsWindow?
 
     init(settings: AppSettings = AppSettings(), shelf: ShelfStore = ShelfStore()) {
         self.settings = settings
@@ -172,40 +172,8 @@ final class AppServices {
 
     // MARK: Windows
 
-    func showSettings() { show("Settings", SettingsView()) }
-
-    private func show(_ title: String, _ view: some View) {
-        if utilityWindows[title] == nil {
-            utilityWindows[title] = UtilityWindow(title: title, view: AnyView(view.environment(self))) { [weak self] in
-                self?.utilityWindows[title] = nil
-            }
-        }
-        utilityWindows[title]?.show()
-    }
-}
-
-/// Created on demand and released on close, so settings cost nothing while hidden.
-@MainActor
-private final class UtilityWindow: NSObject, NSWindowDelegate {
-    private let window: NSWindow
-    private let onClose: () -> Void
-
-    init(title: String, view: AnyView, onClose: @escaping () -> Void) {
-        window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        self.onClose = onClose
-        super.init()
-        window.title = title
-        window.styleMask = [.titled, .closable, .miniaturizable]
-        window.isReleasedWhenClosed = false
-        window.delegate = self
-        window.center()
-    }
-
-    func show() { NSApp.activate(); window.makeKeyAndOrderFront(nil) }
-    func close() { window.close() }
-
-    func windowWillClose(_ notification: Notification) {
-        // Let AppKit finish closing before the controller goes away.
-        DispatchQueue.main.async { [self] in window.contentViewController = nil; onClose() }
+    func showSettings() {
+        if settingsWindow == nil { settingsWindow = SettingsWindow(services: self) { [weak self] in self?.settingsWindow = nil } }
+        settingsWindow?.show()
     }
 }

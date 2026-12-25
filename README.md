@@ -24,7 +24,7 @@
 | | |
 | :--- | :--- |
 | 🎵 **Now Playing** | Shows whatever is really playing, browser videos included. Cover, seek bar, output picker and optional synced lyrics |
-| 📅 **Calendar** | Week strip, daily events and a one-click **Join** for Zoom, Meet and Teams |
+| 📅 **Calendar** | Endless day wheel, daily events and a one-click **Join** for Zoom, Meet and Teams |
 | 📥 **Shelf** | Opens when you drag a file. Keep references, preview with Quick Look, drag them out again |
 | 📡 **AirDrop** | Drop files on the zone to open the native AirDrop sheet |
 | 🟢 **Live Activities** | Timer, downloads, meeting countdown, camera, microphone and screen recording |
@@ -66,6 +66,7 @@ The project signs ad hoc, so no developer account is needed. macOS then forgets 
 | Open the app again | Opens the notch |
 | Swipe left / right with two fingers | Switch between Home and Shelf |
 | Swipe down / up | Open / close |
+| Swipe over the calendar | Go through the days, without a limit. The arrows jump a week |
 | Trackpad tap | Felt when the pointer enters the notch, on swipes, over a drop zone and when changing days. Can be turned off |
 | Click a shelf file, or press Space on it | Quick Look |
 
