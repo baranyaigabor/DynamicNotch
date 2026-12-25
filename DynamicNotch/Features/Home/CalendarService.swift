@@ -36,12 +36,15 @@ final class CalendarService {
     private(set) var events: [CalendarEvent] = []
     private(set) var isAuthorized = EKEventStore.authorizationStatus(for: .event) == .fullAccess
     private(set) var today = Calendar.current.startOfDay(for: .now)
-    var selectedDay = Calendar.current.startOfDay(for: .now) { didSet { if selectedDay != oldValue { reload() } } }
+    var selectedDay = Calendar.current.startOfDay(for: .now) { didSet { if selectedDay != oldValue { reloadSoon() } } }
+    /// The day `events` belongs to. Trails `selectedDay` while the wheel is turning.
+    private(set) var loadedDay = Calendar.current.startOfDay(for: .now)
 
     @ObservationIgnored var onMeeting: ((CalendarEvent?) -> Void)?
     @ObservationIgnored var announcesMeetings = true { didSet { if announcesMeetings != oldValue { scheduleMeeting() } } }
     @ObservationIgnored private var store: EKEventStore?
     @ObservationIgnored private var tokens: [NSObjectProtocol] = []
+    @ObservationIgnored private var reloadTask: Task<Void, Never>?
     @ObservationIgnored private var meetingTask: Task<Void, Never>?
 
     static let leadTime: TimeInterval = 5 * 60
@@ -83,26 +86,26 @@ final class CalendarService {
         scheduleMeeting()
     }
 
-    var week: [Date] { Self.week(containing: selectedDay) }
-
-    nonisolated static func week(containing day: Date, calendar: Calendar = .current) -> [Date] {
-        guard let start = calendar.dateInterval(of: .weekOfYear, for: day)?.start else { return [] }
-        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
-    }
-
-    func moveWeek(by value: Int) {
-        selectedDay = Calendar.current.date(byAdding: .weekOfYear, value: value, to: selectedDay) ?? selectedDay
-    }
-
     /// Paging is temporary: the strip goes back to today when the panel closes.
     func returnToToday() { selectedDay = Calendar.current.startOfDay(for: .now) }
 
+    /// A fast scroll passes many days, so only the one it settles near is fetched.
+    private func reloadSoon() {
+        reloadTask?.cancel()
+        reloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(90))
+            if !Task.isCancelled { self?.reload() }
+        }
+    }
+
     private func reload() {
+        reloadTask?.cancel()
         guard let end = Calendar.current.date(byAdding: .day, value: 1, to: selectedDay) else { return }
         let new = fetch(from: selectedDay, to: end).sorted {
             $0.isAllDay != $1.isAllDay ? $0.isAllDay : $0.start < $1.start
         }
         if new != events { events = new }
+        if loadedDay != selectedDay { loadedDay = selectedDay }
     }
 
     private func fetch(from start: Date, to end: Date) -> [CalendarEvent] {

@@ -22,52 +22,26 @@ struct CalendarPreviewView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 8) {
                     monthLabel
-                    weekStrip
+                    DayWheel(today: calendar.today)
                 }
                 eventList
+                    .id(calendar.loadedDay)
+                    .transition(.opacity.combined(with: .offset(y: 6)).combined(with: .scale(0.98, anchor: .top)))
             }
+            .animation(.smooth(duration: 0.25), value: calendar.loadedDay)
         }
     }
 
     private var monthLabel: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(calendar.selectedDay, format: .dateTime.month(.abbreviated)).font(.system(size: 16, weight: .bold))
+                .contentTransition(.numericText())
             Text(calendar.selectedDay, format: .dateTime.year()).font(.system(size: 11)).foregroundStyle(.secondary)
+                .contentTransition(.numericText())
         }
-        .fixedSize()
-    }
-
-    private var weekStrip: some View {
-        HStack(spacing: 0) {
-            arrow("chevron.left", "Previous week", -1)
-            ForEach(calendar.week, id: \.self) { day in
-                let isToday = day == calendar.today, isSelected = day == calendar.selectedDay
-                Button { Haptics.tap(services.settings); calendar.selectedDay = day } label: {
-                    VStack(spacing: 2) {
-                        Text(day, format: .dateTime.weekday(.narrow)).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
-                        Text(day, format: .dateTime.day())
-                            .font(.system(size: 12, weight: isToday || isSelected ? .bold : .regular))
-                            .frame(width: 24, height: 24)
-                            .background(isToday ? Color.blue : isSelected ? .white.opacity(0.2) : .clear, in: .circle)
-                            .overlay { if isToday && isSelected { Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1.5) } }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-            arrow("chevron.right", "Next week", 1)
-        }
-    }
-
-    private func arrow(_ symbol: String, _ label: String, _ value: Int) -> some View {
-        Button { Haptics.tap(services.settings); calendar.moveWeek(by: value) } label: {
-            Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).frame(width: 16, height: 34).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .animation(.smooth(duration: 0.3), value: calendar.selectedDay)
+        // Fixed, so a wider month name does not move the wheel while it scrolls.
+        .frame(width: 38, alignment: .leading)
     }
 
     @ViewBuilder private var eventList: some View {
