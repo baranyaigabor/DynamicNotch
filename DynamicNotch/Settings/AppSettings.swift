@@ -1,0 +1,90 @@
+import Foundation
+
+enum Theme: String, CaseIterable, Identifiable {
+    case liquidGlass, pureBlack
+    var id: Self { self }
+    var title: String { self == .liquidGlass ? "Liquid Glass" : "Pure Black" }
+}
+
+enum DisplayMode: String, CaseIterable, Identifiable {
+    case all, main, notched
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .all: "All displays"
+        case .main: "Main display"
+        case .notched: "Built-in notch only"
+        }
+    }
+}
+
+enum ExternalStyle: String, CaseIterable, Identifiable {
+    case island, notch
+    var id: Self { self }
+    var title: String { self == .island ? "Floating island" : "Notch" }
+}
+
+/// UserDefaults-backed preferences. `onChange` lets the app start or stop modules.
+@MainActor @Observable
+final class AppSettings {
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    var theme: Theme { didSet { save(theme.rawValue, "theme") } }
+    var displayMode: DisplayMode { didSet { save(displayMode.rawValue, "displayMode") } }
+    var externalStyle: ExternalStyle { didSet { save(externalStyle.rawValue, "externalStyle") } }
+    var opensOnHover: Bool { didSet { save(opensOnHover, "opensOnHover") } }
+    var hoverDelay: Double { didSet { save(hoverDelay, "hoverDelay") } }
+    var hidesInFullscreen: Bool { didSet { save(hidesInFullscreen, "hidesInFullscreen") } }
+
+    var media: Bool { didSet { save(media, "media") } }
+    var lyricsStatus: Bool { didSet { save(lyricsStatus, "lyricsStatus") } }
+    var calendar: Bool { didSet { save(calendar, "calendar") } }
+    var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
+    var opensOnDrag: Bool { didSet { save(opensOnDrag, "opensOnDrag") } }
+    var privacyIndicators: Bool { didSet { save(privacyIndicators, "privacyIndicators") } }
+    var downloads: Bool { didSet { save(downloads, "downloads") } }
+    var volumeHUD: Bool { didSet { save(volumeHUD, "volumeHUD") } }
+    var brightnessHUD: Bool { didSet { save(brightnessHUD, "brightnessHUD") } }
+    var batteryHUD: Bool { didSet { save(batteryHUD, "batteryHUD") } }
+    var bluetoothHUD: Bool { didSet { save(bluetoothHUD, "bluetoothHUD") } }
+    var siriDocking: Bool { didSet { save(siriDocking, "siriDocking") } }
+    var siriAura: Bool { didSet { save(siriAura, "siriAura") } }
+    var menuBarBridge: Bool { didSet { save(menuBarBridge, "menuBarBridge") } }
+    /// Modules that trigger a system prompt stay off until onboarding is finished.
+    var onboardingDone: Bool { didSet { save(onboardingDone, "onboardingDone") } }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        func flag(_ key: String, _ fallback: Bool = true) -> Bool { defaults.object(forKey: key) as? Bool ?? fallback }
+        func choice<T: RawRepresentable>(_ key: String, _ fallback: T) -> T where T.RawValue == String {
+            defaults.string(forKey: key).flatMap(T.init) ?? fallback
+        }
+        theme = choice("theme", .liquidGlass)
+        displayMode = choice("displayMode", .all)
+        externalStyle = choice("externalStyle", .island)
+        opensOnHover = flag("opensOnHover")
+        hoverDelay = defaults.object(forKey: "hoverDelay") as? Double ?? 0.18
+        hidesInFullscreen = flag("hidesInFullscreen")
+        media = flag("media")
+        lyricsStatus = flag("lyricsStatus", false)
+        calendar = flag("calendar")
+        meetingCountdown = flag("meetingCountdown")
+        opensOnDrag = flag("opensOnDrag")
+        privacyIndicators = flag("privacyIndicators")
+        downloads = flag("downloads")
+        volumeHUD = flag("volumeHUD")
+        brightnessHUD = flag("brightnessHUD")
+        batteryHUD = flag("batteryHUD")
+        bluetoothHUD = flag("bluetoothHUD")
+        siriDocking = flag("siriDocking")
+        siriAura = flag("siriAura")
+        menuBarBridge = flag("menuBarBridge", false)
+        onboardingDone = flag("onboardingDone", false)
+    }
+
+    private func save(_ value: Any, _ key: String) {
+        defaults.set(value, forKey: key)
+        onChange?()
+    }
+}
