@@ -69,6 +69,12 @@ struct CalendarTests {
     }
 }
 
+struct SettingsPaneTests {
+    @Test(arguments: SettingsPane.allCases) func everyPaneHasASymbol(pane: SettingsPane) {
+        #expect(NSImage(systemSymbolName: pane.symbol, accessibilityDescription: nil) != nil)
+    }
+}
+
 struct MonitorTests {
     @Test func recognisesUnfinishedDownloads() {
         #expect(DownloadMonitor.partialFiles(in: ["a.zip", "b.zip.crdownload", "c.dmg.download", "d.part"]) == ["b.zip.crdownload", "c.dmg.download", "d.part"])
