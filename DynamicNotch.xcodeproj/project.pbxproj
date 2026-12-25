@@ -39,6 +39,7 @@
 		4793EC9FDC1CA081CC6399FC /* CalendarService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6264B6081FD55F69662E8039 /* CalendarService.swift */; };
 		494BACD77C3D0EDE74A703AC /* SystemHUDView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C91D973AB251698B42EDE6F /* SystemHUDView.swift */; };
 		4A130477AEE3D69FA015168A /* Debounce.h in Headers */ = {isa = PBXBuildFile; fileRef = DED4A0C59F6D3C2A06A0FA1E /* Debounce.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		50E054667113448111F10C4D /* ParentWatch.m in Sources */ = {isa = PBXBuildFile; fileRef = 4F631F90321DDF4B61297DDA /* ParentWatch.m */; };
 		534CE93EACC227968E55E52E /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFDCCA3979170118196411C0 /* StateTests.swift */; };
 		59BDE4F0E15685D1274F6AD9 /* CampoDockingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335EB3955D0A283A582F7158 /* CampoDockingService.swift */; };
 		651AD7E55F6A188A0B4B6C9C /* ShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F423E9D17CC79B9557C4E23 /* ShelfView.swift */; };
@@ -138,6 +139,7 @@
 		4D8E5E0FF12299B421E8FD26 /* DragMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragMonitor.swift; sourceTree = "<group>"; };
 		4DCFBF208D05D199BA11B4B1 /* AirPlayPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirPlayPickerView.swift; sourceTree = "<group>"; };
 		4F252396F24D29FD940650B0 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
+		4F631F90321DDF4B61297DDA /* ParentWatch.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ParentWatch.m; sourceTree = "<group>"; };
 		4F7AA3C47E4FFD34D59D85FC /* CoreAudioSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreAudioSupport.swift; sourceTree = "<group>"; };
 		567FA05374FBD109FBC1EE5B /* SiriAuraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriAuraView.swift; sourceTree = "<group>"; };
 		57FB9780231C1666D7EA29D8 /* CalendarPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarPreviewView.swift; sourceTree = "<group>"; };
@@ -250,6 +252,7 @@
 		2B8C72156A312E4F2B269DBE /* Vendor */ = {
 			isa = PBXGroup;
 			children = (
+				4F631F90321DDF4B61297DDA /* ParentWatch.m */,
 				A15B2E5D793187395F0FBC8A /* mediaremote-adapter */,
 			);
 			path = Vendor;
@@ -701,6 +704,7 @@
 			files = (
 				FADD75FFD9F29C45ECFD1C75 /* Debounce.m in Sources */,
 				2947D0CB53CE4E614E0ADB04 /* MediaRemote.m in Sources */,
+				50E054667113448111F10C4D /* ParentWatch.m in Sources */,
 				767E2BBDB822172BE5F57F14 /* commands.m in Sources */,
 				3326FC355974D48E64B6EF87 /* env.m in Sources */,
 				6BD4A9D7B7438D3EF4E5B9C6 /* get.m in Sources */,
