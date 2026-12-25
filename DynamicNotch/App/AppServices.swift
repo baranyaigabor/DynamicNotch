@@ -128,6 +128,12 @@ final class AppServices {
         case "cycle": Task { await FrameProbe.run(machines) }
         default: break
         }
+        // What is really on screen: live activities can appear during a measurement.
+        Task {
+            try? await Task.sleep(for: .seconds(8))
+            print("state", machines.first.map { String(describing: $0.state).prefix(90) } ?? "none")
+            fflush(stdout)
+        }
     }
     #endif
 
