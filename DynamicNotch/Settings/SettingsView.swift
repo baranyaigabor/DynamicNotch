@@ -32,6 +32,10 @@ private struct GeneralSettings: View {
                     Text("\(Int((settings.hoverDelay * 1000).rounded())) ms").monospacedDigit().frame(width: 52, alignment: .trailing)
                 }
                 .disabled(!settings.opensOnHover)
+                Toggle(isOn: $settings.haptics) {
+                    Text("Haptic feedback")
+                    Text("Needs a Force Touch trackpad.")
+                }
                 Toggle("Hide in full screen", isOn: $settings.hidesInFullscreen)
                 Toggle("Launch at login", isOn: Binding(get: { launchesAtLogin }, set: setLogin))
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }

@@ -13,6 +13,7 @@ final class NotchWindowController {
     private var settleTask: Task<Void, Never>?
     private var hoverTask: Task<Void, Never>?
     private var isDragging = false
+    private var lastExit = Date.distantPast
     private var isHidden = false
     private var scroll = CGSize.zero
     private var scrollHandled = false
@@ -89,6 +90,10 @@ final class NotchWindowController {
 
     private func hoverChanged(_ inside: Bool) {
         hoverTask?.cancel()
+        if inside, !machine.state.isExpanded, NSEvent.pressedMouseButtons == 0, Haptics.isNewVisit(now: .now, lastExit: lastExit) {
+            Haptics.tap(settings)
+        }
+        if !inside { lastExit = .now }
         if inside {
             // A pressed button means the pointer is dragging something past the notch.
             guard settings.opensOnHover, !machine.state.isExpanded, NSEvent.pressedMouseButtons == 0 else { return }
@@ -140,19 +145,20 @@ final class NotchWindowController {
         let horizontal = abs(scroll.width) > abs(scroll.height) * 1.5
 
         guard case .expanded(let tab) = machine.state else {
-            if scroll.height > 24 { scrollHandled = true; machine.expand() }
+            if scroll.height > 24 { scrollHandled = true; Haptics.tap(settings); machine.expand() }
             return true
         }
         if horizontal, abs(scroll.width) > 40 {
             scrollHandled = true
             let target: NotchTab = scroll.width < 0 ? .shelf : .home
-            if target != tab { machine.expand(target) }
+            if target != tab { Haptics.tap(settings); machine.expand(target) }
             return true
         }
         // The right half of Home holds a vertical list, so it keeps its own scrolling.
         let overList = tab == .home && event.locationInWindow.x > panel.frame.width / 2
         if !horizontal, !overList, scroll.height < -40 {
             scrollHandled = true
+            Haptics.tap(settings)
             machine.collapse()
             return true
         }

@@ -66,6 +66,7 @@ The project signs ad hoc, so no developer account is needed. macOS then forgets 
 | Open the app again | Opens the notch |
 | Swipe left / right with two fingers | Switch between Home and Shelf |
 | Swipe down / up | Open / close |
+| Trackpad tap | Felt when the pointer enters the notch, on swipes, over a drop zone and when changing days. Can be turned off |
 | Click a shelf file, or press Space on it | Quick Look |
 
 ## Permissions
