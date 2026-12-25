@@ -7,7 +7,7 @@ final class NotchWindowController {
     let displayID: CGDirectDisplayID
     let machine: NotchStateMachine
     private let panel = NotchPanel()
-    private let hosting: NotchHostingView<AnyView>
+    private let container: NotchContainerView
     private let settings: AppSettings
 
     private var settleTask: Task<Void, Never>?
@@ -21,10 +21,11 @@ final class NotchWindowController {
         self.displayID = displayID
         settings = services.settings
         machine = NotchStateMachine(geometry: geometry)
-        hosting = NotchHostingView(rootView: AnyView(NotchRootView(machine: machine).environment(services)))
-        panel.contentView = hosting
+        container = NotchContainerView(hosting: NotchHostingView(rootView: AnyView(NotchRootView(machine: machine).environment(services))),
+                                       canvas: geometry.canvasSize)
+        panel.contentView = container
         machine.willTransition = { [weak self] in self?.prepareWindow(for: $0) }
-        hosting.onHover = { [weak self] in self?.hoverChanged($0) }
+        container.onHover = { [weak self] in self?.hoverChanged($0) }
         panel.onScroll = { [weak self] in self?.handleScroll($0) ?? false }
         apply(windowSize(machine.state), for: machine.state)
         panel.orderFrontRegardless()
@@ -33,6 +34,7 @@ final class NotchWindowController {
     func update(geometry: NotchGeometry) {
         guard geometry != machine.geometry else { return }
         machine.geometry = geometry
+        container.setCanvas(geometry.canvasSize)
         apply(windowSize(machine.state), for: machine.state)
     }
 
@@ -72,10 +74,10 @@ final class NotchWindowController {
     private func apply(_ size: CGSize, for state: NotchState) {
         let geometry = machine.geometry
         panel.ignoresMouseEvents = state == .siriAura
-        panel.setFrame(geometry.windowFrame(for: size), display: true)
+        panel.setFrame(geometry.windowFrame(for: size), display: false)
         let surface = geometry.size(for: state, auraWidth: machine.auraWidth)
         // The strip above a floating island counts too: the pointer rests at the screen edge.
-        hosting.hoverRect = CGRect(x: (size.width - surface.width) / 2, y: 0,
+        container.hoverRect = CGRect(x: (size.width - surface.width) / 2, y: 0,
                                    width: surface.width, height: surface.height + geometry.topGap)
     }
 
@@ -111,8 +113,8 @@ final class NotchWindowController {
         guard isDragging else { return }
         isDragging = false
         schedule(after: 0.8) {
-            $0.hosting.syncHover()
-            if !$0.hosting.isInside { $0.machine.collapse() }
+            $0.container.syncHover()
+            if !$0.container.isInside { $0.machine.collapse() }
         }
     }
 

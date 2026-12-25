@@ -103,6 +103,11 @@ struct NotchGeometry: Equatable {
         return CGSize(width: size.width + 2 * pad.width, height: size.height + topGap + pad.height)
     }
 
+    /// Large enough for every state, including the widest docked panel.
+    var canvasSize: CGSize {
+        CGSize(width: screenFrame.width, height: windowSize(for: .expanded(tab: .home)).height)
+    }
+
     /// Every window is centred on the display and pinned to its top edge.
     func windowFrame(for size: CGSize) -> CGRect {
         CGRect(x: (screenFrame.midX - size.width / 2).rounded(), y: screenFrame.maxY - size.height,
