@@ -1,0 +1,111 @@
+import AppKit
+
+/// Per-display layout. Pure values, so every size is testable without a window.
+struct NotchGeometry: Equatable {
+    enum Mode: Equatable { case notch, island }
+
+    let mode: Mode
+    /// AppKit coordinates (origin bottom-left of the primary display).
+    let screenFrame: CGRect
+    /// Physical notch, or the resting capsule on displays without one.
+    let restingSize: CGSize
+
+    static let islandTopGap: CGFloat = 8
+    static let bubbleGap: CGFloat = 8
+    static let contentHeight: CGFloat = 172
+
+    init(mode: Mode, screenFrame: CGRect, restingSize: CGSize) {
+        self.mode = mode
+        self.screenFrame = screenFrame
+        self.restingSize = restingSize
+    }
+
+    @MainActor
+    init(screen: NSScreen, externalStyle: ExternalStyle) {
+        let inset = screen.safeAreaInsets.top
+        if inset > 0 {
+            let left = screen.auxiliaryTopLeftArea?.width ?? 0
+            let right = screen.auxiliaryTopRightArea?.width ?? 0
+            let width = left > 0 && right > 0 ? screen.frame.width - left - right : 200
+            self.init(mode: .notch, screenFrame: screen.frame, restingSize: CGSize(width: width, height: inset))
+        } else if externalStyle == .notch {
+            self.init(mode: .notch, screenFrame: screen.frame, restingSize: CGSize(width: 190, height: 32))
+        } else {
+            self.init(mode: .island, screenFrame: screen.frame, restingSize: CGSize(width: 120, height: 28))
+        }
+    }
+
+    var topGap: CGFloat { mode == .island ? Self.islandTopGap : 0 }
+    var headerHeight: CGFloat { max(restingSize.height, 32) }
+    var barHeight: CGFloat { mode == .notch ? restingSize.height : 34 }
+    /// Space the content has to leave free for the camera housing.
+    var cameraWidth: CGFloat { mode == .notch ? restingSize.width : 24 }
+    var bubbleSize: CGFloat { barHeight }
+
+    func size(for state: NotchState, auraWidth: CGFloat = 0) -> CGSize {
+        let flare = 2 * topRadius(for: state)
+        switch state {
+        case .idle:
+            return restingSize
+        case .compact(let activity), .split(let activity, _):
+            return CGSize(width: cameraWidth + 2 * Self.wing(for: activity) + flare, height: barHeight)
+        case .hud:
+            return CGSize(width: cameraWidth + 2 * 104 + flare, height: barHeight)
+        case .expanded:
+            return CGSize(width: min(680, screenFrame.width - 40), height: headerHeight + Self.contentHeight)
+        case .siriAura:
+            let width = max(auraWidth, cameraWidth + 120)
+            return CGSize(width: min(width, screenFrame.width - 40), height: barHeight + 6)
+        }
+    }
+
+    /// Both wings share one width so the content stays centred on the camera.
+    static func wing(for activity: Activity) -> CGFloat {
+        switch activity.kind {
+        case .media: 44
+        case .meeting: 112
+        case .bridged: 90
+        default: 62
+        }
+    }
+
+    func topRadius(for state: NotchState) -> CGFloat {
+        guard mode == .notch else { return 0 }
+        switch state {
+        case .idle: return 0
+        case .expanded: return 14
+        default: return 6
+        }
+    }
+
+    func bottomRadius(for state: NotchState) -> CGFloat {
+        switch (mode, state) {
+        case (.island, .expanded): 30
+        case (.island, _): barHeight / 2
+        case (.notch, .expanded): 26
+        case (.notch, .idle): 10
+        case (.notch, _): 13
+        }
+    }
+
+    /// Room around the surface for the spring's overshoot, the bubble and the glow.
+    func canvasPadding(for state: NotchState) -> CGSize {
+        switch state {
+        case .idle: CGSize(width: 0, height: 0)
+        case .split: CGSize(width: Self.bubbleGap + bubbleSize + 10, height: 8)
+        case .compact, .hud: CGSize(width: 10, height: 8)
+        case .expanded, .siriAura: CGSize(width: 24, height: 24)
+        }
+    }
+
+    func windowSize(for state: NotchState, auraWidth: CGFloat = 0) -> CGSize {
+        let size = size(for: state, auraWidth: auraWidth), pad = canvasPadding(for: state)
+        return CGSize(width: size.width + 2 * pad.width, height: size.height + topGap + pad.height)
+    }
+
+    /// Every window is centred on the display and pinned to its top edge.
+    func windowFrame(for size: CGSize) -> CGRect {
+        CGRect(x: (screenFrame.midX - size.width / 2).rounded(), y: screenFrame.maxY - size.height,
+               width: size.width.rounded(), height: size.height)
+    }
+}
