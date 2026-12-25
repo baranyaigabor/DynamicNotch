@@ -21,7 +21,8 @@ enum SettingsPane: CaseIterable {
         case .general: "gearshape"
         case .home: "house"
         case .activities: "waveform"
-        case .siri: "sparkles"
+        // The Siri symbol came with macOS 26.
+        case .siri: if #available(macOS 26, *) { "siri" } else { "apple.intelligence" }
         case .permissions: "hand.raised"
         case .shortcuts: "hand.draw"
         case .about: "info.circle"
