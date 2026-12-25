@@ -39,7 +39,7 @@ struct NotchGeometry: Equatable {
     var headerHeight: CGFloat { max(restingSize.height, 32) }
     var barHeight: CGFloat { mode == .notch ? restingSize.height : 34 }
     /// Space the content has to leave free for the camera housing.
-    var cameraWidth: CGFloat { mode == .notch ? restingSize.width : 24 }
+    var cameraWidth: CGFloat { mode == .notch ? restingSize.width : 44 }
     var bubbleSize: CGFloat { barHeight }
 
     func size(for state: NotchState, auraWidth: CGFloat = 0) -> CGSize {
@@ -50,7 +50,7 @@ struct NotchGeometry: Equatable {
         case .compact(let activity), .split(let activity, _):
             return CGSize(width: cameraWidth + 2 * Self.wing(for: activity) + flare, height: barHeight)
         case .hud:
-            return CGSize(width: cameraWidth + 2 * 104 + flare, height: barHeight)
+            return CGSize(width: cameraWidth + 2 * 120 + flare, height: barHeight)
         case .expanded:
             return CGSize(width: min(680, screenFrame.width - 40), height: headerHeight + Self.contentHeight)
         case .siriAura:
@@ -101,6 +101,11 @@ struct NotchGeometry: Equatable {
     func windowSize(for state: NotchState, auraWidth: CGFloat = 0) -> CGSize {
         let size = size(for: state, auraWidth: auraWidth), pad = canvasPadding(for: state)
         return CGSize(width: size.width + 2 * pad.width, height: size.height + topGap + pad.height)
+    }
+
+    /// Large enough for every state, including the widest docked panel.
+    var canvasSize: CGSize {
+        CGSize(width: screenFrame.width, height: windowSize(for: .expanded(tab: .home)).height)
     }
 
     /// Every window is centred on the display and pinned to its top edge.

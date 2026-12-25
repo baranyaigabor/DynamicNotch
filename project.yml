@@ -24,6 +24,7 @@ targets:
     sources:
       - path: Vendor/mediaremote-adapter/include
       - path: Vendor/mediaremote-adapter/src
+      - path: Vendor/ParentWatch.m
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vandenbe.MediaRemoteAdapter

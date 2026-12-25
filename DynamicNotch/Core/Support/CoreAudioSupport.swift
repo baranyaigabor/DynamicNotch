@@ -37,7 +37,7 @@ enum AudioProperty {
     }
 
     static var defaultOutput: AudioObjectID? {
-        get(AudioObjectID(kAudioObjectSystemObject), address(kAudioHardwarePropertyDefaultOutputDevice), AudioObjectID(0))
+        AudioProperty.get(AudioObjectID(kAudioObjectSystemObject), address(kAudioHardwarePropertyDefaultOutputDevice), AudioObjectID(0))
             .flatMap { $0 == 0 ? nil : $0 }
     }
 }

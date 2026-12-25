@@ -52,7 +52,7 @@ final class DownloadMonitor {
         // Safari publishes on the .download bundle, Chromium on the final name.
         for url in [partial, partial.deletingPathExtension()] {
             subscriptions[url.lastPathComponent] = Progress.addSubscriber(forFileURL: url) { @Sendable [weak self] progress in
-                let observation = progress.observe(\.fractionCompleted, options: .initial) { @Sendable progress, _ in
+                let observation = progress.observe(\.fractionCompleted, options: .initial) { @Sendable [weak self] progress, _ in
                     let fraction = progress.fractionCompleted
                     DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.update(name, fraction) } }
                 }

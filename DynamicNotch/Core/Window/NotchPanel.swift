@@ -31,16 +31,9 @@ final class NotchPanel: NSPanel {
     }
 }
 
-/// Reports hover for the visible surface only, not for the transparent canvas.
-final class NotchHostingView<Content: View>: NSHostingView<Content> {
-    var onHover: ((Bool) -> Void)?
-    var hoverRect: CGRect = .zero {
-        didSet { if hoverRect != oldValue { updateTrackingAreas() } }
-    }
-    private var hoverArea: NSTrackingArea?
-    private(set) var isInside = false
-
-    required init(rootView: Content) {
+/// Lets the first click through, the panel is never the active window.
+final class NotchHostingView: NSHostingView<AnyView> {
+    required init(rootView: AnyView) {
         super.init(rootView: rootView)
         sizingOptions = []
         safeAreaRegions = []
@@ -50,6 +43,38 @@ final class NotchHostingView<Content: View>: NSHostingView<Content> {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Window content. The hosting view inside keeps one fixed size and stays pinned to
+/// the top centre, so resizing the window never triggers a SwiftUI layout pass.
+/// Hover is reported for the visible surface only, not for the transparent canvas.
+final class NotchContainerView: NSView {
+    var onHover: ((Bool) -> Void)?
+    var hoverRect: CGRect = .zero {
+        didSet { if hoverRect != oldValue { updateTrackingAreas() } }
+    }
+    private let hosting: NotchHostingView
+    private var hoverArea: NSTrackingArea?
+    private(set) var isInside = false
+
+    init(hosting: NotchHostingView, canvas: CGSize) {
+        self.hosting = hosting
+        super.init(frame: .zero)
+        autoresizesSubviews = false
+        hosting.setFrameSize(canvas)
+        addSubview(hosting)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var isFlipped: Bool { true }
+
+    func setCanvas(_ size: CGSize) { hosting.setFrameSize(size); pin() }
+
+    override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); pin() }
+
+    private func pin() { hosting.setFrameOrigin(CGPoint(x: (bounds.width - hosting.frame.width) / 2, y: 0)) }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -66,13 +91,8 @@ final class NotchHostingView<Content: View>: NSHostingView<Content> {
         report(hoverRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
     }
 
-    override func mouseEntered(with event: NSEvent) {
-        if event.trackingArea === hoverArea { report(true) } else { super.mouseEntered(with: event) }
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        if event.trackingArea === hoverArea { report(false) } else { super.mouseExited(with: event) }
-    }
+    override func mouseEntered(with event: NSEvent) { report(true) }
+    override func mouseExited(with event: NSEvent) { report(false) }
 
     private func report(_ inside: Bool) {
         guard inside != isInside else { return }

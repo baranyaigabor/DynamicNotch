@@ -133,4 +133,8 @@ final class CalendarService {
             if !Task.isCancelled { self?.scheduleMeeting() }
         }
     }
+
+    #if DEBUG
+    func loadPreview(_ preview: [CalendarEvent]) { isAuthorized = true; events = preview }
+    #endif
 }

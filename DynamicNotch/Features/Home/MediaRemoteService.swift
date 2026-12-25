@@ -57,6 +57,8 @@ final class MediaRemoteService {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
         process.arguments = [paths.script, paths.framework] + arguments
+        // ParentWatch.m ends the adapter together with this process, even after a crash.
+        process.environment = ProcessInfo.processInfo.environment.merging(["DYNAMICNOTCH_PARENT_PID": String(getpid())]) { $1 }
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         return process
@@ -271,4 +273,10 @@ final class MediaRemoteService {
             lyrics = (Int(count.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0) > 0 ? .available : .unavailable
         }
     }
+
+    #if DEBUG
+    func loadPreview(_ item: NowPlaying, artwork: CGImage?) {
+        publish(item, artwork: artwork.map(ArtworkUpdate.image) ?? .removed)
+    }
+    #endif
 }
