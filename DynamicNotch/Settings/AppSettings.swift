@@ -56,7 +56,8 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        func flag(_ key: String, _ fallback: Bool = true) -> Bool { defaults.object(forKey: key) as? Bool ?? fallback }
+        // `bool(forKey:)` also understands the strings that launch arguments and `defaults write` produce.
+        func flag(_ key: String, _ fallback: Bool = true) -> Bool { defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key) }
         func choice<T: RawRepresentable>(_ key: String, _ fallback: T) -> T where T.RawValue == String {
             defaults.string(forKey: key).flatMap { T(rawValue: $0) } ?? fallback
         }
@@ -64,7 +65,7 @@ final class AppSettings {
         displayMode = choice("displayMode", .all)
         externalStyle = choice("externalStyle", .island)
         opensOnHover = flag("opensOnHover")
-        hoverDelay = defaults.object(forKey: "hoverDelay") as? Double ?? 0.18
+        hoverDelay = defaults.object(forKey: "hoverDelay") == nil ? 0.18 : defaults.double(forKey: "hoverDelay")
         hidesInFullscreen = flag("hidesInFullscreen")
         media = flag("media")
         lyricsStatus = flag("lyricsStatus", false)
