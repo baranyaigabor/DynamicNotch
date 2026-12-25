@@ -42,7 +42,7 @@ struct CalendarPreviewView: View {
             arrow("chevron.left", "Previous week", -1)
             ForEach(calendar.week, id: \.self) { day in
                 let isToday = day == calendar.today, isSelected = day == calendar.selectedDay
-                Button { calendar.selectedDay = day } label: {
+                Button { Haptics.tap(services.settings); calendar.selectedDay = day } label: {
                     VStack(spacing: 2) {
                         Text(day, format: .dateTime.weekday(.narrow)).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
                         Text(day, format: .dateTime.day())
@@ -63,7 +63,7 @@ struct CalendarPreviewView: View {
     }
 
     private func arrow(_ symbol: String, _ label: String, _ value: Int) -> some View {
-        Button { calendar.moveWeek(by: value) } label: {
+        Button { Haptics.tap(services.settings); calendar.moveWeek(by: value) } label: {
             Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).frame(width: 16, height: 34).contentShape(.rect)
         }
         .buttonStyle(.plain)

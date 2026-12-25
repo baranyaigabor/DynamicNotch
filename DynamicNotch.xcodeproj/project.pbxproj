@@ -58,6 +58,7 @@
 		8D74284A55F2D474F9B4F1D1 /* DownloadMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFAD344874F0286D1C2D7BB /* DownloadMonitor.swift */; };
 		90A47E6991F37A339B77359A /* env.h in Headers */ = {isa = PBXBuildFile; fileRef = 1B551D01D2DDABF5FF970589 /* env.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		9FC8C380FA80732DF6272F61 /* ServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44C359DB93A5B95D633A57F7 /* ServiceTests.swift */; };
+		A0D6ABDDD27034F460B54138 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B58D3DCBC820BF7656C161F4 /* Haptics.swift */; };
 		A1D74283E2BFE8114AE44291 /* now_playing.h in Headers */ = {isa = PBXBuildFile; fileRef = 8882CB22ABD39589D9F63EEF /* now_playing.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		A3DB6F48ACFFCBC8E640E9D2 /* AccessibilitySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6D42531EE8D5227D8BBBFC /* AccessibilitySupport.swift */; };
 		A404ACCBBAA16151F24E3D58 /* AdapterStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E9982AAB9EC4B42F4794D3 /* AdapterStream.swift */; };
@@ -188,6 +189,7 @@
 		AF52C01671359842E1A1026A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		B3ED85DE7E2910DCD524E881 /* get.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = get.h; sourceTree = "<group>"; };
 		B4752E22559071E754D0F43D /* AppServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppServices.swift; sourceTree = "<group>"; };
+		B58D3DCBC820BF7656C161F4 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		B62215D14B1A7B178D3EB2AF /* NotchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchModel.swift; sourceTree = "<group>"; };
 		B78DDFFDED9E84CDC5BB489F /* DynamicNotch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DynamicNotch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BD9572418F4E5AD461888654 /* ActivePlayer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ActivePlayer.m; sourceTree = "<group>"; };
@@ -338,6 +340,7 @@
 			children = (
 				CD6D42531EE8D5227D8BBBFC /* AccessibilitySupport.swift */,
 				4F7AA3C47E4FFD34D59D85FC /* CoreAudioSupport.swift */,
+				B58D3DCBC820BF7656C161F4 /* Haptics.swift */,
 				190D130901136BB909C68E9C /* IslandStyles.swift */,
 			);
 			path = Support;
@@ -762,6 +765,7 @@
 				120E9BE7FB72F8B49E3F3363 /* DragMonitor.swift in Sources */,
 				E434256AAB6B93FC1F9A9C07 /* FrameProbe.swift in Sources */,
 				DC0C22B44D391A9B0C1278E8 /* FullscreenMonitor.swift in Sources */,
+				A0D6ABDDD27034F460B54138 /* Haptics.swift in Sources */,
 				213E00C4D932B084FAADF95C /* HomeView.swift in Sources */,
 				28DFD2CFCBE993C1B0863A00 /* IslandStyles.swift in Sources */,
 				0BD2846ED8035B8CF03B7A1D /* LiveActivityManager.swift in Sources */,

@@ -35,6 +35,7 @@ final class AppSettings {
     var externalStyle: ExternalStyle { didSet { save(externalStyle.rawValue, "externalStyle") } }
     var opensOnHover: Bool { didSet { save(opensOnHover, "opensOnHover") } }
     var hoverDelay: Double { didSet { save(hoverDelay, "hoverDelay") } }
+    var haptics: Bool { didSet { save(haptics, "haptics") } }
     var hidesInFullscreen: Bool { didSet { save(hidesInFullscreen, "hidesInFullscreen") } }
 
     var media: Bool { didSet { save(media, "media") } }
@@ -65,6 +66,7 @@ final class AppSettings {
         externalStyle = choice("externalStyle", .island)
         opensOnHover = flag("opensOnHover")
         hoverDelay = defaults.object(forKey: "hoverDelay") == nil ? 0.18 : defaults.double(forKey: "hoverDelay")
+        haptics = flag("haptics")
         hidesInFullscreen = flag("hidesInFullscreen")
         media = flag("media")
         onlineLyrics = flag("onlineLyrics", false)

@@ -12,6 +12,7 @@ struct ShelfView: View {
             airDropZone.frame(width: 150)
             shelfZone
         }
+        .onChange(of: airDropTargeted || shelfTargeted) { _, targeted in if targeted { Haptics.tap(services.settings) } }
         .onAppear { shelf.loadThumbnails() }
         .onDisappear { shelf.releaseThumbnails() }
     }

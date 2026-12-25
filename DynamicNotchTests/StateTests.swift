@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import DynamicNotch
 
@@ -76,6 +77,13 @@ struct StateTests {
     @Test func dockedPanelSitsCentredBelowTheSurface() {
         let origin = CampoDockingService.dockedOrigin(panel: CGSize(width: 520, height: 137), display: CGRect(x: 2560, y: -263, width: 1080, height: 1920), surfaceBottom: 48)
         #expect(origin == CGPoint(x: 2840, y: -207))
+    }
+
+    @Test func hapticsNeedANewVisit() {
+        let exit = Date(timeIntervalSince1970: 100)
+        #expect(!Haptics.isNewVisit(now: exit + 0.2, lastExit: exit))
+        #expect(Haptics.isNewVisit(now: exit + 0.6, lastExit: exit))
+        #expect(Haptics.isNewVisit(now: .now, lastExit: .distantPast))
     }
 
     @Test func siriPhasesFollowTheCanvasAnimation() {
