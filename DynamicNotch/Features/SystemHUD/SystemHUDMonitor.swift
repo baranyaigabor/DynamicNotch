@@ -5,6 +5,11 @@ import IOBluetooth
 import IOKit.ps
 
 /// Volume, brightness, power and Bluetooth events. Everything here is a callback.
+private struct DeviceBox: @unchecked Sendable {
+    /// Only read on the main actor after the hop.
+    let device: IOBluetoothDevice
+}
+
 @MainActor
 final class SystemHUDMonitor: NSObject {
     var onEvent: ((HUDType) -> Void)?
@@ -158,14 +163,25 @@ final class SystemHUDMonitor: NSObject {
         disconnectTokens = [:]
     }
 
-    @objc private func deviceConnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+    /// IOBluetooth calls these on its own queue. They only hop to the main actor.
+    @objc nonisolated private func deviceConnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        let box = DeviceBox(device: device)
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.connected(box.device) } }
+    }
+
+    @objc nonisolated private func deviceDisconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        let box = DeviceBox(device: device)
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.disconnected(box.device) } }
+    }
+
+    private func connected(_ device: IOBluetoothDevice) {
         guard let address = device.addressString, disconnectTokens[address] == nil else { return }
         disconnectTokens[address] = device.register(forDisconnectNotification: self, selector: #selector(deviceDisconnected(_:device:)))
         // Registration replays devices that were already connected.
         if Date.now.timeIntervalSince(bluetoothStart) > 3 { announce(device, connected: true) }
     }
 
-    @objc private func deviceDisconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+    private func disconnected(_ device: IOBluetoothDevice) {
         guard let address = device.addressString else { return }
         disconnectTokens.removeValue(forKey: address)?.unregister()
         announce(device, connected: false)
