@@ -37,6 +37,10 @@
 <img src="assets/screenshots/notch-split.png" width="49%" alt="Two activities"> <img src="assets/screenshots/island-siri.png" width="49%" alt="Siri aura">
 </div>
 
+<div align="center">
+<img src="assets/screenshots/settings.png" width="420" alt="Settings window">
+</div>
+
 <!-- Demo GIF: record one and place it at assets/demo.gif
 <p align="center"><img src="assets/demo.gif" width="760" alt="Demo"></p>
 -->
