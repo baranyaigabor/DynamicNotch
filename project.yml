@@ -1,0 +1,95 @@
+name: DynamicNotch
+options:
+  bundleIdPrefix: com.dynamicnotch
+  deploymentTarget:
+    macOS: "15.4"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    DEAD_CODE_STRIPPING: YES
+  configs:
+    Release:
+      ARCHS: "arm64 x86_64"
+      ONLY_ACTIVE_ARCH: NO
+targets:
+  MediaRemoteAdapter:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Vendor/mediaremote-adapter/include
+      - path: Vendor/mediaremote-adapter/src
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vandenbe.MediaRemoteAdapter
+        GENERATE_INFOPLIST_FILE: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_SYMBOLS_PRIVATE_EXTERN: NO
+        DEFINES_MODULE: NO
+        USE_HEADERMAP: NO
+        GCC_WARN_INHIBIT_ALL_WARNINGS: YES
+        HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/Vendor/mediaremote-adapter/include
+          - $(SRCROOT)/Vendor/mediaremote-adapter/src
+    dependencies:
+      - sdk: AppKit.framework
+      - sdk: UniformTypeIdentifiers.framework
+  DynamicNotch:
+    type: application
+    platform: macOS
+    sources:
+      - path: DynamicNotch
+      - path: Vendor/mediaremote-adapter/bin/mediaremote-adapter.pl
+        buildPhase: resources
+      - path: Vendor/mediaremote-adapter/LICENSE
+        name: mediaremote-adapter-LICENSE
+        buildPhase: resources
+    dependencies:
+      - target: MediaRemoteAdapter
+        embed: true
+        link: false
+    info:
+      path: DynamicNotch/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.productivity
+        NSCalendarsFullAccessUsageDescription: Shows your upcoming events in the notch.
+        NSBluetoothAlwaysUsageDescription: Shows the battery level of AirPods and other Bluetooth devices when they connect.
+        NSAppleEventsUsageDescription: Controls Apple Music and Spotify when the system media bridge is unavailable, and reads lyrics status if you turn it on.
+        NSDownloadsFolderUsageDescription: Shows the progress of running downloads in the notch.
+    entitlements:
+      path: DynamicNotch/DynamicNotch.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+        com.apple.security.personal-information.calendars: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dynamicnotch.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+  DynamicNotchTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [DynamicNotchTests]
+    dependencies:
+      - target: DynamicNotch
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  DynamicNotch:
+    build:
+      targets:
+        DynamicNotch: all
+        DynamicNotchTests: [test]
+    run: {config: Debug}
+    test: {config: Debug, targets: [DynamicNotchTests]}
+    archive: {config: Release}

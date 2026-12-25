@@ -1,0 +1,8 @@
+// Ad-hoc signing by default, so anyone can build without a developer account.
+// Ad-hoc builds lose their Accessibility grant on every rebuild. To keep it,
+// create Config/Local.xcconfig (git-ignored) with:
+//   CODE_SIGN_IDENTITY = Apple Development
+//   DEVELOPMENT_TEAM = <your team id>
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+#include? "Local.xcconfig"
