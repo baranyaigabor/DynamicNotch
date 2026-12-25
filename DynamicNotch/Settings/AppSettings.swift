@@ -52,8 +52,6 @@ final class AppSettings {
     var siriDocking: Bool { didSet { save(siriDocking, "siriDocking") } }
     var siriAura: Bool { didSet { save(siriAura, "siriAura") } }
     var menuBarBridge: Bool { didSet { save(menuBarBridge, "menuBarBridge") } }
-    /// Modules that trigger a system prompt stay off until onboarding is finished.
-    var onboardingDone: Bool { didSet { save(onboardingDone, "onboardingDone") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -82,7 +80,6 @@ final class AppSettings {
         siriDocking = flag("siriDocking")
         siriAura = flag("siriAura")
         menuBarBridge = flag("menuBarBridge", false)
-        onboardingDone = flag("onboardingDone", false)
     }
 
     private func save(_ value: Any, _ key: String) {

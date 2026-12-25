@@ -23,7 +23,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Controls Apple Music and Spotify when the system media bridge is unavailable, and reads lyrics status if you turn it on.</string>
+	<string>Controls Apple Music and Spotify when macOS sends media commands to another app.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Shows the battery level of AirPods and other Bluetooth devices when they connect.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>

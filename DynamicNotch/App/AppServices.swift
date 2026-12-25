@@ -10,6 +10,7 @@ final class AppServices {
     let calendar = CalendarService()
     let shelf: ShelfStore
     let timer = TimerService()
+    let lyrics = LyricsService()
     @ObservationIgnored let bridge = MenuBarAXBridge()
     @ObservationIgnored private let activities = LiveActivityManager()
     @ObservationIgnored private let hud = SystemHUDMonitor()
@@ -42,7 +43,6 @@ final class AppServices {
                 self?.apply()
             }
         }
-        if !settings.onboardingDone { showOnboarding() }
     }
 
     func stop() { media.stop() }
@@ -80,20 +80,19 @@ final class AppServices {
     /// Idempotent: called for every settings, lock and permission change.
     private func apply() {
         updateWindows()
-        let awake = !power.isSuspended, ready = settings.onboardingDone && awake
+        let awake = !power.isSuspended
         settings.media && awake ? media.start() : media.stop()
-        media.checksLyrics = settings.lyricsStatus
         calendar.announcesMeetings = settings.meetingCountdown
         settings.calendar ? calendar.start() : calendar.stop()
         if awake { calendar.refresh() }
         settings.privacyIndicators && awake ? privacy.start() : privacy.stop()
-        settings.downloads && ready ? downloads.start() : downloads.stop()
+        settings.downloads && awake ? downloads.start() : downloads.stop()
         settings.opensOnDrag && awake ? drag.start() : drag.stop()
         settings.hidesInFullscreen ? fullscreen.start() : fullscreen.stop()
         settings.siriDocking && awake ? docking.start() : docking.stop()
         settings.menuBarBridge && awake ? bridge.start() : bridge.stop()
         hud.apply(volume: settings.volumeHUD && awake, brightness: settings.brightnessHUD && awake,
-                  battery: settings.batteryHUD && awake, bluetooth: settings.bluetoothHUD && ready)
+                  battery: settings.batteryHUD && awake, bluetooth: settings.bluetoothHUD && awake)
     }
 
     /// A paused track stays for 20 seconds, then the island returns to rest.
@@ -165,16 +164,15 @@ final class AppServices {
         for (id, window) in windows { window.setHidden(settings.hidesInFullscreen && fullscreen.covered.contains(id)) }
     }
 
+    /// Opening the app while it runs opens the notch on the display with the pointer.
+    func reveal() {
+        let id = NSScreen.containing(NSEvent.mouseLocation)?.displayID
+        (id.flatMap { windows[$0] } ?? windows.values.first)?.reveal()
+    }
+
     // MARK: Windows
 
     func showSettings() { show("Settings", SettingsView()) }
-
-    func showOnboarding() {
-        show("Welcome to DynamicNotch", OnboardingView { [weak self] in
-            self?.settings.onboardingDone = true
-            self?.utilityWindows["Welcome to DynamicNotch"]?.close()
-        })
-    }
 
     private func show(_ title: String, _ view: some View) {
         if utilityWindows[title] == nil {

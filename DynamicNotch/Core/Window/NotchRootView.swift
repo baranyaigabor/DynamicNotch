@@ -126,6 +126,7 @@ private struct ExpandedView: View {
                 machine.expand(.home)
             }
             button("gearshape.fill", "Settings", active: false) { machine.collapse(); services.showSettings() }
+            button("power", "Quit DynamicNotch", active: false) { NSApp.terminate(nil) }
         }
         .padding(.horizontal, 14)
         .padding(.top, 2)

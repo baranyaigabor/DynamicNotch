@@ -23,14 +23,14 @@
 
 | | |
 | :--- | :--- |
-| 🎵 **Now Playing** | Cover, seek bar, repeat, favorite and output picker for any app that reports to macOS |
+| 🎵 **Now Playing** | Shows whatever is really playing, browser videos included. Cover, seek bar, output picker and optional synced lyrics |
 | 📅 **Calendar** | Week strip, daily events and a one-click **Join** for Zoom, Meet and Teams |
 | 📥 **Shelf** | Opens when you drag a file. Keep references, preview with Quick Look, drag them out again |
 | 📡 **AirDrop** | Drop files on the zone to open the native AirDrop sheet |
 | 🟢 **Live Activities** | Timer, downloads, meeting countdown, camera, microphone and screen recording |
 | 🔊 **System feedback** | Volume, brightness, charging and Bluetooth devices |
 | ✨ **Siri and Spotlight** | Docks the system panel below the notch, with a colored aura for Siri |
-| 🖥 **Every display** | Follows the real notch, or floats as an island on external monitors |
+| 🖥 **Every display** | Measures the real notch, or uses your Mac model's size on external monitors. Can also float as an island |
 
 <div align="center">
 <img src="assets/screenshots/notch-shelf.png" width="49%" alt="Shelf"> <img src="assets/screenshots/island-home.png" width="49%" alt="Floating island">
@@ -61,7 +61,9 @@ The project signs ad hoc, so no developer account is needed. macOS then forgets 
 
 | Action | Result |
 | :--- | :--- |
-| Hover or click | Open |
+| Hover or click the notch | Open |
+| Gear / power icon | Settings / quit. There is no menu bar item |
+| Open the app again | Opens the notch |
 | Swipe left / right with two fingers | Switch between Home and Shelf |
 | Swipe down / up | Open / close |
 | Click a shelf file, or press Space on it | Quick Look |
@@ -76,9 +78,9 @@ Everything is optional. Without a permission only that feature is missing.
 | Accessibility | Docking Siri and Spotlight, mirroring menu bar Live Activities |
 | Bluetooth | Connection and battery of headphones |
 | Downloads folder | Download progress |
-| Automation | Fallback control of Music and Spotify, lyrics status |
+| Automation | Control of Music and Spotify while macOS directs media keys elsewhere |
 
-DynamicNotch makes no network requests. Camera and microphone indicators read only the "in use" flag and never open the device.
+The only network feature is **Lyrics**, off by default. When on, it sends the title, artist, album and length of songs from music apps to [lrclib.net](https://lrclib.net). Browser titles are never sent. Camera and microphone indicators read only the "in use" flag and never open the device.
 
 ## Performance
 
@@ -97,7 +99,8 @@ Measured over 25 seconds on an Apple M5 Pro with three displays and macOS 27.2.1
 
 - Playback data, brightness, screen recording detection and headphone battery rely on private macOS interfaces. If one changes, that feature turns itself off.
 - Mirroring menu bar Live Activities is experimental and off by default.
-- Lyrics status works with Apple Music only.
+- macOS accepts media commands for one player at a time. If another app is the one playing, its play button brings that app to the front instead. Music and Spotify are always controlled directly.
+- Notch sizes for Macs with a closed lid come from published measurements. The 15-inch Air has none yet and uses the default.
 - macOS keeps showing its own volume and brightness display as well.
 
 ## Credits

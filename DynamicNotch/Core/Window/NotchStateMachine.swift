@@ -58,6 +58,8 @@ final class NotchStateMachine {
             : .spring(response: 0.35, dampingFraction: 0.78)
     }
 
+    static var closing: Animation { .spring(response: 0.22, dampingFraction: 1) }
+
     var size: CGSize { geometry.size(for: state, auraWidth: auraWidth) }
 
     func expand(_ tab: NotchTab? = nil) {
@@ -92,7 +94,7 @@ final class NotchStateMachine {
         hud = nil
         showsAura = aura
         if auraWidth != width, state == .siriAura {
-            auraWidth = width
+            withAnimation(Self.animation) { auraWidth = width }
             willTransition?(.siriAura)
         }
         auraWidth = width
@@ -105,6 +107,7 @@ final class NotchStateMachine {
         let next = Self.resolve(docked: docked, expanded: expandedTab, hud: hud, activities: activities)
         guard next != state else { return }
         willTransition?(next)
-        withAnimation(Self.animation) { state = next }
+        // Leaving should feel immediate, so it is shorter and does not bounce.
+        withAnimation(next == .idle || state.isExpanded ? Self.closing : Self.animation) { state = next }
     }
 }
