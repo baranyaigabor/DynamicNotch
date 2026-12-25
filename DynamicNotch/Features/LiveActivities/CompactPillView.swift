@@ -1,0 +1,95 @@
+import SwiftUI
+
+/// Left and right wings of the compact island, with the camera gap in between.
+struct CompactPillView: View {
+    @Environment(AppServices.self) private var services
+    let activity: Activity
+    let cameraWidth: CGFloat
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ActivityLeading(activity: activity).frame(maxWidth: .infinity)
+            Color.clear.frame(width: cameraWidth)
+            ActivityTrailing(activity: activity).frame(maxWidth: .infinity)
+        }
+        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The detached circle showing the second activity.
+struct SplitBubbleView: View {
+    let activity: Activity
+    let size: CGFloat
+
+    var body: some View {
+        ActivityLeading(activity: activity)
+            .font(.system(size: 12, weight: .semibold))
+            .frame(width: size, height: size)
+            .background(.black, in: .circle)
+            .overlay { if let progress = activity.progress { ProgressRing(progress: progress).padding(2) } }
+    }
+}
+
+private struct ActivityLeading: View {
+    @Environment(AppServices.self) private var services
+    let activity: Activity
+
+    var body: some View {
+        switch activity.kind {
+        case .media: ArtworkView(image: services.media.artwork, size: 22, radius: 6)
+        case .recording: Image(systemName: "record.circle.fill").foregroundStyle(.red).accessibilityLabel("Screen is being recorded")
+        case .camera: Image(systemName: "video.fill").foregroundStyle(.green).accessibilityLabel("Camera in use")
+        case .microphone: Image(systemName: "mic.fill").foregroundStyle(.orange).accessibilityLabel("Microphone in use")
+        case .timer: Image(systemName: activity.isPaused ? "pause.fill" : "timer").foregroundStyle(.orange).accessibilityLabel("Timer")
+        case .download: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue).accessibilityLabel("Downloading \(activity.title)")
+        case .meeting: Label(activity.title, systemImage: "video.fill").foregroundStyle(.green).lineLimit(1).padding(.horizontal, 8)
+        case .bridged: Label(activity.title, systemImage: "iphone").lineLimit(1).padding(.horizontal, 8)
+        }
+    }
+}
+
+private struct ActivityTrailing: View {
+    @Environment(AppServices.self) private var services
+    let activity: Activity
+
+    var body: some View {
+        switch activity.kind {
+        case .media:
+            WaveformView(isPlaying: !activity.isPaused && !services.power.isSuspended, isLowPower: services.power.isLowPower)
+                .frame(width: 21, height: 16)
+                .accessibilityHidden(true)
+        case .recording, .camera, .microphone:
+            if let start = activity.startedAt { Text(start, style: .timer).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+        case .timer:
+            if let end = activity.endsAt, end > .now { countdown(to: end).foregroundStyle(.orange) } else { Text(activity.title).foregroundStyle(.orange) }
+        case .download:
+            if let progress = activity.progress { Text(progress, format: .percent.precision(.fractionLength(0))) } else {
+                Text("…").foregroundStyle(.secondary)
+            }
+        case .meeting:
+            HStack(spacing: 6) {
+                if let end = activity.endsAt, end > .now { countdown(to: end) } else { Text("Now") }
+                if let url = activity.url {
+                    Button("Join") { NSWorkspace.shared.open(url) }.buttonStyle(CapsuleButtonStyle(tint: .green))
+                }
+            }
+        case .bridged:
+            Button("Open") { services.bridge.press() }.buttonStyle(CapsuleButtonStyle(tint: .white.opacity(0.2)))
+        }
+    }
+
+    private func countdown(to end: Date) -> some View {
+        Text(timerInterval: Date.now...end, countsDown: true).multilineTextAlignment(.center)
+    }
+}
+
+private struct ProgressRing: View {
+    let progress: Double
+
+    var body: some View {
+        Circle().trim(from: 0, to: progress)
+            .stroke(.blue, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+    }
+}
