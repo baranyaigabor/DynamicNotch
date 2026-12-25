@@ -1,0 +1,148 @@
+import AppKit
+import SwiftUI
+
+/// Owns the panel of one display and keeps the window as small as its state allows.
+@MainActor
+final class NotchWindowController {
+    let displayID: CGDirectDisplayID
+    let machine: NotchStateMachine
+    private let panel = NotchPanel()
+    private let hosting: NotchHostingView<AnyView>
+    private let settings: AppSettings
+
+    private var settleTask: Task<Void, Never>?
+    private var hoverTask: Task<Void, Never>?
+    private var isDragging = false
+    private var isHidden = false
+    private var scroll = CGSize.zero
+    private var scrollHandled = false
+
+    init(displayID: CGDirectDisplayID, geometry: NotchGeometry, services: AppServices) {
+        self.displayID = displayID
+        settings = services.settings
+        machine = NotchStateMachine(geometry: geometry)
+        hosting = NotchHostingView(rootView: AnyView(NotchRootView(machine: machine).environment(services)))
+        panel.contentView = hosting
+        machine.willTransition = { [weak self] in self?.prepareWindow(for: $0) }
+        hosting.onHover = { [weak self] in self?.hoverChanged($0) }
+        panel.onScroll = { [weak self] in self?.handleScroll($0) ?? false }
+        apply(windowSize(machine.state), for: machine.state)
+        panel.orderFrontRegardless()
+    }
+
+    func update(geometry: NotchGeometry) {
+        guard geometry != machine.geometry else { return }
+        machine.geometry = geometry
+        apply(windowSize(machine.state), for: machine.state)
+    }
+
+    func close() {
+        settleTask?.cancel()
+        hoverTask?.cancel()
+        panel.orderOut(nil)
+        panel.contentView = nil
+        panel.close()
+    }
+
+    func setHidden(_ hidden: Bool) {
+        guard hidden != isHidden else { return }
+        isHidden = hidden
+        if hidden { machine.collapse(); panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+    }
+
+    // MARK: Window size
+
+    private func windowSize(_ state: NotchState) -> CGSize {
+        machine.geometry.windowSize(for: state, auraWidth: machine.auraWidth)
+    }
+
+    /// Grow to the union before animating, shrink to the final size once it settled.
+    private func prepareWindow(for next: NotchState) {
+        let target = windowSize(next)
+        let current = panel.frame.size
+        apply(CGSize(width: max(target.width, current.width), height: max(target.height, current.height)), for: next)
+        settleTask?.cancel()
+        settleTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let self else { return }
+            self.apply(self.windowSize(self.machine.state), for: self.machine.state)
+        }
+    }
+
+    private func apply(_ size: CGSize, for state: NotchState) {
+        let geometry = machine.geometry
+        panel.ignoresMouseEvents = state == .siriAura
+        panel.setFrame(geometry.windowFrame(for: size), display: true)
+        let surface = geometry.size(for: state, auraWidth: machine.auraWidth)
+        // The strip above a floating island counts too: the pointer rests at the screen edge.
+        hosting.hoverRect = CGRect(x: (size.width - surface.width) / 2, y: 0,
+                                   width: surface.width, height: surface.height + geometry.topGap)
+    }
+
+    // MARK: Hover, click, swipe
+
+    private func hoverChanged(_ inside: Bool) {
+        hoverTask?.cancel()
+        if inside {
+            guard settings.opensOnHover, !machine.state.isExpanded else { return }
+            schedule(after: settings.hoverDelay) { $0.machine.expand() }
+        } else if machine.state.isExpanded, !isDragging {
+            schedule(after: 0.3) { $0.machine.collapse() }
+        }
+    }
+
+    private func schedule(after seconds: Double, _ action: @escaping @MainActor (NotchWindowController) -> Void) {
+        hoverTask?.cancel()
+        hoverTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            action(self)
+        }
+    }
+
+    /// Keeps the shelf open while files are being dragged in or out.
+    func dragBegan(opensShelf: Bool) {
+        hoverTask?.cancel()
+        isDragging = true
+        if opensShelf { machine.expand(.shelf) }
+    }
+
+    func dragEnded() {
+        guard isDragging else { return }
+        isDragging = false
+        schedule(after: 0.8) {
+            $0.hosting.syncHover()
+            if !$0.hosting.isInside { $0.machine.collapse() }
+        }
+    }
+
+    private func handleScroll(_ event: NSEvent) -> Bool {
+        guard event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty else { return false }
+        if event.phase.contains(.began) { scroll = .zero; scrollHandled = false }
+        guard !scrollHandled else { return true }
+        // Normalised so positive means the fingers moved right / down.
+        let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        scroll.width += event.scrollingDeltaX * sign
+        scroll.height += event.scrollingDeltaY * sign
+        let horizontal = abs(scroll.width) > abs(scroll.height) * 1.5
+
+        guard case .expanded(let tab) = machine.state else {
+            if scroll.height > 24 { scrollHandled = true; machine.expand() }
+            return true
+        }
+        if horizontal, abs(scroll.width) > 40 {
+            scrollHandled = true
+            let target: NotchTab = scroll.width < 0 ? .shelf : .home
+            if target != tab { machine.expand(target) }
+            return true
+        }
+        // The right half of Home holds a vertical list, so it keeps its own scrolling.
+        let overList = tab == .home && event.locationInWindow.x > panel.frame.width / 2
+        if !horizontal, !overList, scroll.height < -40 {
+            scrollHandled = true
+            machine.collapse()
+            return true
+        }
+        return horizontal
+    }
+}
