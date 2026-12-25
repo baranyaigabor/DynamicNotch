@@ -40,7 +40,7 @@ struct AdapterStreamTests {
 struct CalendarPagingTests {
     @Test func returnsToTodayAfterPaging() {
         let service = CalendarService()
-        service.moveWeek(by: 3)
+        service.selectedDay = DayIndex.date(at: DayIndex.index(of: .now) + 21)
         #expect(service.selectedDay != service.today)
         service.returnToToday()
         #expect(service.selectedDay == Calendar.current.startOfDay(for: .now))
@@ -58,13 +58,14 @@ struct CalendarTests {
         #expect(MeetingLink.find(in: ["https://evilzoom.us/j/1", "https://zoom.us.example.com/j/1", "http://zoom.us/j/1"]) == nil)
     }
 
-    @Test func weekHasSevenDaysAndContainsTheDay() {
+    @Test func dayIndexRoundTripsAcrossDaylightSaving() {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.firstWeekday = 2
-        let day = calendar.date(from: DateComponents(year: 2026, month: 12, day: 25))!
-        let week = CalendarService.week(containing: day, calendar: calendar)
-        #expect(week.count == 7 && week.contains(day))
-        #expect(calendar.component(.day, from: week[0]) == 21)
+        calendar.timeZone = TimeZone(identifier: "Europe/Budapest")!
+        let first = DayIndex.index(of: calendar.date(from: DateComponents(year: 2026, month: 1, day: 1))!, calendar: calendar)
+        for index in first..<(first + 730) {
+            #expect(DayIndex.index(of: DayIndex.date(at: index, calendar: calendar), calendar: calendar) == index)
+        }
+        #expect(calendar.component(.year, from: DayIndex.date(at: first + 365, calendar: calendar)) == 2027)
     }
 }
 

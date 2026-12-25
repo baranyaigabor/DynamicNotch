@@ -148,15 +148,15 @@ final class NotchWindowController {
             if scroll.height > 24 { scrollHandled = true; Haptics.tap(settings); machine.expand() }
             return true
         }
+        // The right half of Home scrolls by itself: days sideways, events up and down.
+        if tab == .home, event.locationInWindow.x > panel.frame.width / 2 { return false }
         if horizontal, abs(scroll.width) > 40 {
             scrollHandled = true
             let target: NotchTab = scroll.width < 0 ? .shelf : .home
             if target != tab { Haptics.tap(settings); machine.expand(target) }
             return true
         }
-        // The right half of Home holds a vertical list, so it keeps its own scrolling.
-        let overList = tab == .home && event.locationInWindow.x > panel.frame.width / 2
-        if !horizontal, !overList, scroll.height < -40 {
+        if !horizontal, scroll.height < -40 {
             scrollHandled = true
             Haptics.tap(settings)
             machine.collapse()
