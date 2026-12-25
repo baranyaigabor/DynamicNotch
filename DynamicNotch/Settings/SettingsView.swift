@@ -1,14 +1,43 @@
 import ServiceManagement
 import SwiftUI
 
-struct SettingsView: View {
-    var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings() }
-            Tab("Modules", systemImage: "square.grid.2x2") { ModuleSettings() }
-            Tab("Permissions", systemImage: "hand.raised") { PermissionSettings() }
+enum SettingsPane: CaseIterable {
+    case general, home, activities, siri, permissions, shortcuts, about
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .home: "Home"
+        case .activities: "Activities"
+        case .siri: "Siri"
+        case .permissions: "Permissions"
+        case .shortcuts: "Shortcuts"
+        case .about: "About"
         }
-        .frame(width: 480, height: 520)
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .home: "house"
+        case .activities: "waveform"
+        case .siri: "sparkles"
+        case .permissions: "hand.raised"
+        case .shortcuts: "hand.draw"
+        case .about: "info.circle"
+        }
+    }
+
+    @MainActor @ViewBuilder var content: some View {
+        switch self {
+        case .general: GeneralSettings()
+        case .home: HomeSettings()
+        case .activities: ActivitySettings()
+        case .siri: SiriSettings()
+        case .permissions: PermissionSettings()
+        case .shortcuts: ShortcutSettings()
+        case .about: AboutSettings()
+        }
     }
 }
 
@@ -20,28 +49,36 @@ private struct GeneralSettings: View {
     var body: some View {
         @Bindable var settings = services.settings
         Form {
+            Section {
+                Toggle("Open DynamicNotch at login", isOn: Binding(get: { launchesAtLogin }, set: setLogin))
+            } footer: {
+                if let loginError { Text("Couldn’t change this setting. \(loginError)").foregroundStyle(.secondary) }
+            }
             Section("Appearance") {
                 Picker("Theme", selection: $settings.theme) { ForEach(Theme.allCases) { Text($0.title).tag($0) } }
                 Picker("Show on", selection: $settings.displayMode) { ForEach(DisplayMode.allCases) { Text($0.title).tag($0) } }
-                Picker("Shape on displays without a notch", selection: $settings.externalStyle) { ForEach(ExternalStyle.allCases) { Text($0.title).tag($0) } }
+                Picker("Shape on other displays", selection: $settings.externalStyle) { ForEach(ExternalStyle.allCases) { Text($0.title).tag($0) } }
+                Toggle("Hide in full screen", isOn: $settings.hidesInFullscreen)
             }
-            Section("Behavior") {
-                Toggle("Open on hover", isOn: $settings.opensOnHover)
-                LabeledContent("Hover delay") {
-                    Slider(value: $settings.hoverDelay, in: 0...0.6, step: 0.02) { Text("Hover delay") }.labelsHidden()
-                    Text("\(Int((settings.hoverDelay * 1000).rounded())) ms").monospacedDigit().frame(width: 52, alignment: .trailing)
+            Section("Opening") {
+                Toggle("Open when the pointer enters the notch", isOn: $settings.opensOnHover)
+                LabeledContent("Delay") {
+                    HStack {
+                        Slider(value: $settings.hoverDelay, in: 0...0.6) { Text("Delay") }.labelsHidden().frame(width: 180)
+                        Text(settings.hoverDelay < 0.01 ? "None" : "\(Int((settings.hoverDelay * 1000).rounded())) ms")
+                            .monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
+                    }
                 }
                 .disabled(!settings.opensOnHover)
                 Toggle(isOn: $settings.haptics) {
                     Text("Haptic feedback")
                     Text("Needs a Force Touch trackpad.")
                 }
-                Toggle("Hide in full screen", isOn: $settings.hidesInFullscreen)
-                Toggle("Launch at login", isOn: Binding(get: { launchesAtLogin }, set: setLogin))
-                if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
             }
         }
         .formStyle(.grouped)
+        // The user can also change this in System Settings.
+        .onAppear { launchesAtLogin = SMAppService.mainApp.status == .enabled }
     }
 
     private func setLogin(_ enabled: Bool) {
@@ -53,71 +90,188 @@ private struct GeneralSettings: View {
     }
 }
 
-private struct ModuleSettings: View {
+private struct HomeSettings: View {
     @Environment(AppServices.self) private var services
 
     var body: some View {
         @Bindable var settings = services.settings
         Form {
-            Section("Home") {
-                Toggle("Now Playing", isOn: $settings.media)
+            Section("Now Playing") {
+                Toggle("Show what is playing", isOn: $settings.media)
                 Toggle(isOn: $settings.onlineLyrics) {
                     Text("Lyrics")
                     Text("Sends the song title, artist, album and length to lrclib.net. Only for music apps.")
                 }
-                Toggle("Calendar", isOn: $settings.calendar)
-                Toggle("Meeting countdown with Join button", isOn: $settings.meetingCountdown)
+                .disabled(!settings.media)
             }
-            Section("Shelf") { Toggle("Open when dragging files", isOn: $settings.opensOnDrag) }
-            Section("Live Activities") {
-                Toggle("Camera, microphone and screen recording", isOn: $settings.privacyIndicators)
-                Toggle("Downloads", isOn: $settings.downloads)
-                Toggle(isOn: $settings.menuBarBridge) {
-                    Text("Mirror menu bar Live Activities")
-                    Text("Experimental. macOS may show an indicator while this is on.")
+            Section("Calendar") {
+                Toggle("Show calendar", isOn: $settings.calendar)
+                Toggle(isOn: $settings.meetingCountdown) {
+                    Text("Meeting countdown")
+                    Text("Starts five minutes before a Zoom, Meet or Teams call, with a Join button.")
                 }
+                .disabled(!settings.calendar)
             }
-            Section("System feedback") {
-                Toggle("Volume", isOn: $settings.volumeHUD)
-                Toggle("Brightness", isOn: $settings.brightnessHUD)
-                Toggle("Power and low battery", isOn: $settings.batteryHUD)
-                Toggle("Bluetooth devices", isOn: $settings.bluetoothHUD)
-            }
-            Section("Siri and Spotlight") {
-                Toggle("Dock below the notch", isOn: $settings.siriDocking)
-                Toggle("Colored aura for Siri", isOn: $settings.siriAura).disabled(!settings.siriDocking)
+            Section("Shelf") {
+                Toggle("Open when you drag a file", isOn: $settings.opensOnDrag)
             }
         }
         .formStyle(.grouped)
     }
 }
 
-private struct PermissionSettings: View {
-    var body: some View { Form { PermissionRows() }.formStyle(.grouped) }
+private struct ActivitySettings: View {
+    @Environment(AppServices.self) private var services
+
+    var body: some View {
+        @Bindable var settings = services.settings
+        Form {
+            Section("Live Activities") {
+                Toggle("Camera, microphone and screen recording", isOn: $settings.privacyIndicators)
+                Toggle("Downloads", isOn: $settings.downloads)
+                Toggle(isOn: $settings.menuBarBridge) {
+                    Text("Live Activities from the menu bar")
+                    Text("Experimental. macOS may show an indicator while this is on.")
+                }
+            }
+            Section("System") {
+                Toggle("Volume", isOn: $settings.volumeHUD)
+                Toggle("Brightness", isOn: $settings.brightnessHUD)
+                Toggle("Charging and low battery", isOn: $settings.batteryHUD)
+                Toggle("Bluetooth devices", isOn: $settings.bluetoothHUD)
+            }
+        }
+        .formStyle(.grouped)
+    }
 }
 
-struct PermissionRows: View {
+private struct SiriSettings: View {
     @Environment(AppServices.self) private var services
     @State private var trusted = Accessibility.isTrusted
 
     var body: some View {
-        Section {
-            row("Calendar", "Shows your events and meeting countdowns.", granted: services.calendar.isAuthorized) {
-                Task { await services.calendar.requestAccess() }
+        @Bindable var settings = services.settings
+        Form {
+            Section {
+                Toggle("Place Siri and Spotlight below the notch", isOn: $settings.siriDocking)
+                Toggle("Colored glow for Siri", isOn: $settings.siriAura).disabled(!settings.siriDocking)
+            } footer: {
+                if !trusted {
+                    HStack {
+                        Text("Needs Accessibility access to work.").foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Allow…") { Accessibility.request() }
+                    }
+                }
             }
-            row("Accessibility", "Docks Siri and Spotlight below the notch.", granted: trusted) { Accessibility.request() }
-        } footer: {
-            Text("Bluetooth and the Downloads folder are requested by macOS when those modules start.")
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in trusted = Accessibility.isTrusted }
+        .formStyle(.grouped)
+        .refreshesTrust($trusted)
+    }
+}
+
+private struct PermissionSettings: View {
+    @Environment(AppServices.self) private var services
+    @State private var trusted = Accessibility.isTrusted
+
+    var body: some View {
+        Form {
+            Section {
+                row("Calendar", "Your events and meeting countdowns.", "calendar", .red, granted: services.calendar.isAuthorized) {
+                    Task { await services.calendar.requestAccess() }
+                }
+                row("Accessibility", "Siri and Spotlight below the notch.", "accessibility", .blue, granted: trusted) { Accessibility.request() }
+            } footer: {
+                Text("macOS asks for Bluetooth, the Downloads folder and Automation when a feature first needs them.").foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .refreshesTrust($trusted)
     }
 
-    private func row(_ title: String, _ detail: String, granted: Bool, action: @escaping () -> Void) -> some View {
-        LabeledContent {
-            if granted { Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) } else { Button("Allow…", action: action) }
-        } label: {
-            Text(title)
-            Text(detail)
+    private func row(_ title: String, _ detail: String, _ symbol: String, _ tint: Color, granted: Bool, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(tint.gradient, in: .rect(cornerRadius: 6, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if granted { Text("Allowed").foregroundStyle(.secondary) } else {
+                Button("Allow…", action: action).accessibilityLabel("Allow \(title)")
+            }
         }
+    }
+}
+
+private extension View {
+    /// The user grants access in System Settings, so look again when they come back.
+    func refreshesTrust(_ trusted: Binding<Bool>) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            trusted.wrappedValue = Accessibility.isTrusted
+        }
+    }
+}
+
+private struct ShortcutSettings: View {
+    var body: some View {
+        Form {
+            Section("Notch") {
+                LabeledContent("Open", value: "Point at it, click or swipe down")
+                LabeledContent("Close", value: "Move away or swipe up")
+                LabeledContent("Switch between Home and Shelf", value: "Swipe left or right")
+            }
+            Section("Calendar") {
+                LabeledContent("Go through the days", value: "Swipe left or right")
+                LabeledContent("Go to the next or previous week", value: "Click the arrows")
+            }
+            Section("Shelf") {
+                LabeledContent("Preview a file", value: "Click it or press Space")
+                LabeledContent("Move a file to another app", value: "Drag it out")
+            }
+            Section("Settings") {
+                LabeledContent("Close this window", value: "⌘W")
+                LabeledContent("Quit DynamicNotch", value: "⌘Q")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct AboutSettings: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            logo
+                .frame(maxWidth: .infinity)
+                .frame(height: 150)
+                .background(.black, in: .rect(cornerRadius: 14, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(spacing: 4) {
+                Text("DynamicNotch").font(.system(size: 22, weight: .semibold))
+                Text("Version \(version)").font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
+            }
+            Text("A Dynamic Island for every Mac.").font(.system(size: 13))
+            if let url = URL(string: "https://github.com/baranyaigabor/DynamicNotch") {
+                Link("View on GitHub", destination: url)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+    }
+
+    @ViewBuilder private var logo: some View {
+        if let url = Bundle.main.url(forResource: "logo-white", withExtension: "svg"), let image = NSImage(contentsOf: url) {
+            // The artwork fills only the middle of its square.
+            Image(nsImage: image).resizable().frame(width: 280, height: 280).frame(height: 150).clipped()
+        }
+    }
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "–") (\(info?["CFBundleVersion"] as? String ?? "–"))"
     }
 }

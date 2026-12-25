@@ -47,6 +47,7 @@
 		65AEEF15C67858ACAC85A186 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C738BB7B584FD2310C5471 /* AppDelegate.swift */; };
 		68A5177C66526528B67B21D2 /* send.m in Sources */ = {isa = PBXBuildFile; fileRef = 63DEB00E3A597B65F8F4005F /* send.m */; };
 		6BD4A9D7B7438D3EF4E5B9C6 /* get.m in Sources */ = {isa = PBXBuildFile; fileRef = ADD3401BD8E1EC15F8443E33 /* get.m */; };
+		6BFD9F5B6B358170194F2090 /* SettingsWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FDEA766F5F0215FA9DF05C6 /* SettingsWindow.swift */; };
 		6F929848B9DE43F1C2CB2060 /* MediaRemoteAdapter.h in Headers */ = {isa = PBXBuildFile; fileRef = A73EAFD883CAE6B02A96BA8A /* MediaRemoteAdapter.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		730D22028C96EFEA5A04A9B4 /* speed.m in Sources */ = {isa = PBXBuildFile; fileRef = F748EAD5EC06D063B4D427D0 /* speed.m */; };
 		767E2BBDB822172BE5F57F14 /* commands.m in Sources */ = {isa = PBXBuildFile; fileRef = 2FACD8D0310F584A6246ACB4 /* commands.m */; };
@@ -133,6 +134,7 @@
 		09D1D62BF495A1BEDB8AB37C /* now_playing.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = now_playing.m; sourceTree = "<group>"; };
 		0C3E6CFA97FF783C862E344E /* logo-white.svg */ = {isa = PBXFileReference; path = "logo-white.svg"; sourceTree = "<group>"; };
 		0DAD6A06C7BB1D09FFC8E49E /* SystemHUDMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemHUDMonitor.swift; sourceTree = "<group>"; };
+		0FDEA766F5F0215FA9DF05C6 /* SettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindow.swift; sourceTree = "<group>"; };
 		190D130901136BB909C68E9C /* IslandStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandStyles.swift; sourceTree = "<group>"; };
 		1B551D01D2DDABF5FF970589 /* env.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = env.h; sourceTree = "<group>"; };
 		2D9EC1564B1F4A05F79D70CA /* MediaRemote.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaRemote.h; sourceTree = "<group>"; };
@@ -387,6 +389,7 @@
 				92284373299FA95C3C937611 /* AppSettings.swift */,
 				FA1D90D08262BDA4045212D8 /* Permissions.swift */,
 				E0D0C22D7B0C9393E3799345 /* SettingsView.swift */,
+				0FDEA766F5F0215FA9DF05C6 /* SettingsWindow.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -789,6 +792,7 @@
 				1D99AD387B807F490EA11910 /* PowerStateMonitor.swift in Sources */,
 				C23E0C4D153943D82C4D965D /* PrivacyMonitor.swift in Sources */,
 				42BD18CA6E0723A25C1E19AE /* SettingsView.swift in Sources */,
+				6BFD9F5B6B358170194F2090 /* SettingsWindow.swift in Sources */,
 				B69B371586FB588AE298EC85 /* ShelfStore.swift in Sources */,
 				651AD7E55F6A188A0B4B6C9C /* ShelfView.swift in Sources */,
 				C14E3CB6D18376D8C73A2A41 /* SiriAuraView.swift in Sources */,

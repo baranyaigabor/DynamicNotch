@@ -7,6 +7,9 @@ import SwiftUI
 enum Snapshots {
     static func render(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        settings(to: folder)
+        wheel(to: folder)
+        if UserDefaults.standard.bool(forKey: "quick") { return }
         let services = AppServices.preview()
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
         let modes: [(String, NotchGeometry)] = [
@@ -30,6 +33,66 @@ enum Snapshots {
             shot("\(name)-shelf", geometry, services, folder) { $0.expand(.shelf) }
             shot("\(name)-siri", geometry, services, folder) { $0.dock(width: 520, aura: true) }
         }
+    }
+
+    static func settings(to folder: URL) {
+        let window = SettingsWindow(services: .preview()) {}.snapshotWindow
+        guard let tabs = window.contentViewController as? NSTabViewController else { return }
+        window.setFrameOrigin(CGPoint(x: -5000, y: -5000))
+        window.orderFrontRegardless()
+        for (index, pane) in SettingsPane.allCases.enumerated() {
+            tabs.selectedTabViewItemIndex = index
+            RunLoop.main.run(until: .now + 0.7)
+            guard let frame = window.contentView?.superview, let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { continue }
+            frame.cacheDisplay(in: frame.bounds, to: bitmap)
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "settings-\(pane).png"))
+        }
+        window.orderOut(nil)
+    }
+
+    /// Scrolls the real scroll view behind the day wheel and prints what gets selected.
+    static func wheel(to folder: URL) {
+        let services = AppServices.preview(), machine = NotchStateMachine(geometry: NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), restingSize: CGSize(width: 185, height: 32)))
+        machine.expand(.home)
+        let host = NSHostingView(rootView: NotchRootView(machine: machine).environment(services).background(.gray))
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 760, height: 250), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        func wait(_ seconds: Double) { RunLoop.main.run(until: .now + seconds) }
+        func day() -> Int { DayIndex.index(of: services.calendar.selectedDay) - DayIndex.index(of: .now) }
+        func find(_ view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView, (scroll.documentView?.frame.width ?? 0) > 10_000 { return scroll }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        func save(_ name: String) {
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: name))
+        }
+        wait(1.2)
+        print("WHEEL start", day(), "untouched", services.calendar.events.count == 3); save("wheel-start.png")
+        guard let scroll = find(host) else { return print("WHEEL no scroll view") }
+        let cell = (scroll.documentView?.frame.width ?? 0) / 73_001
+        print("WHEEL cell", cell, "viewport/7", scroll.contentView.bounds.width / 7, "middle cell", scroll.contentView.bounds.midX / cell - 36_500)
+        for step in [3.0, 40, -50, 400] {
+            scroll.contentView.scroll(to: CGPoint(x: scroll.contentView.bounds.minX + cell * step, y: 0))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            wait(0.5)
+            print("WHEEL scrolled \(Int(step)) days ->", day(), "loaded matches", services.calendar.loadedDay == services.calendar.selectedDay)
+        }
+        save("wheel-far.png")
+        // Same path as the arrow buttons: one week, animated, directly selected.
+        let weekStart = scroll.contentView.bounds.minX, start = day()
+        services.calendar.selectedDay = DayIndex.date(at: DayIndex.index(of: services.calendar.selectedDay) + 7)
+        wait(0.12); let half = scroll.contentView.bounds.minX
+        wait(0.7); print("WHEEL week ->", day() - start, "moved cells", ((scroll.contentView.bounds.minX - weekStart) / cell).rounded(), "animated", half > weekStart && half < scroll.contentView.bounds.minX)
+        let before = scroll.contentView.bounds.minX
+        services.calendar.returnToToday()
+        wait(0.1); let middle = scroll.contentView.bounds.minX
+        wait(0.8); print("WHEEL returned ->", day(), "animated", middle != before && middle != scroll.contentView.bounds.minX)
+        save("wheel-end.png")
+        window.orderOut(nil)
     }
 
     private static func shot(_ name: String, _ geometry: NotchGeometry, _ services: AppServices, _ folder: URL,
