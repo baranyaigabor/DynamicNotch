@@ -9,6 +9,10 @@ struct NowPlaying: Equatable, Sendable {
     var artist = ""
     var album = ""
     var bundleID: String?
+    /// PID of the app that owns the session, from the stream. Nil when unknown.
+    var processIdentifier: Int?
+    /// macOS delivers media commands to the elected player only, whichever one we show.
+    var isElected = true
     var isPlaying = false
     var duration: Double = 0
     var elapsed: Double = 0
@@ -25,7 +29,16 @@ struct NowPlaying: Equatable, Sendable {
         return duration > 0 ? min(value, duration) : value
     }
 
-    func supports(_ command: MediaCommand) -> Bool { commands.isEmpty || commands.contains(command.rawValue) }
+    static let scriptable: Set<String> = ["com.apple.Music", "com.spotify.client"]
+
+    /// False when a command would end up in a different app.
+    var isControllable: Bool { isElected || bundleID.map(Self.scriptable.contains) ?? false }
+
+    func supports(_ command: MediaCommand) -> Bool { isControllable && (commands.isEmpty || commands.contains(command.rawValue)) }
+
+    /// The explicit command that flips the displayed state. Never MRCommand 2 (toggle),
+    /// which inverts when the displayed state is stale.
+    var playPauseCommand: MediaCommand { isPlaying ? .pause : .play }
 }
 
 enum MediaCommand: Int, Sendable {
@@ -87,6 +100,8 @@ final class AdapterStreamDecoder: @unchecked Sendable {
             artist: p["artist"] as? String ?? "",
             album: p["album"] as? String ?? "",
             bundleID: p["parentApplicationBundleIdentifier"] as? String ?? p["bundleIdentifier"] as? String,
+            processIdentifier: (p["processIdentifier"] as? NSNumber).map(\.intValue).flatMap { $0 > 0 ? $0 : nil },
+            isElected: p["elected"] as? Bool ?? true,
             isPlaying: p["playing"] as? Bool ?? false,
             duration: seconds("durationMicros"),
             elapsed: seconds("elapsedTimeMicros"),

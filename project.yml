@@ -27,6 +27,7 @@ targets:
       - path: Vendor/mediaremote-adapter/include
       - path: Vendor/mediaremote-adapter/src
       - path: Vendor/ParentWatch.m
+      - path: Vendor/ActivePlayer.m
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vandenbe.MediaRemoteAdapter
@@ -49,6 +50,8 @@ targets:
       - path: DynamicNotch
       - path: Vendor/mediaremote-adapter/bin/mediaremote-adapter.pl
         buildPhase: resources
+      - path: Vendor/active-player.pl
+        buildPhase: resources
       - path: Vendor/mediaremote-adapter/LICENSE
         name: mediaremote-adapter-LICENSE
         buildPhase: resources
@@ -65,7 +68,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         NSCalendarsFullAccessUsageDescription: Shows your upcoming events in the notch.
         NSBluetoothAlwaysUsageDescription: Shows the battery level of AirPods and other Bluetooth devices when they connect.
-        NSAppleEventsUsageDescription: Controls Apple Music and Spotify when the system media bridge is unavailable, and reads lyrics status if you turn it on.
+        NSAppleEventsUsageDescription: Controls Apple Music and Spotify when macOS sends media commands to another app.
         NSDownloadsFolderUsageDescription: Shows the progress of running downloads in the notch.
     entitlements:
       path: DynamicNotch/DynamicNotch.entitlements
