@@ -1,0 +1,80 @@
+import CoreGraphics
+import Testing
+@testable import DynamicNotch
+
+struct StateTests {
+    private let media = Activity(kind: .media), timer = Activity(kind: .timer), recording = Activity(kind: .recording)
+    private let hud = HUDType.volume(level: 0.5, muted: false)
+
+    @Test func nothingToShowIsIdle() {
+        #expect(NotchStateMachine.resolve(docked: false, expanded: nil, hud: nil, activities: []) == .idle)
+    }
+
+    @Test func activitiesAreSortedByPriority() {
+        #expect(NotchStateMachine.resolve(docked: false, expanded: nil, hud: nil, activities: [media]) == .compact(primary: media))
+        #expect(NotchStateMachine.resolve(docked: false, expanded: nil, hud: nil, activities: [media, timer, recording])
+            == .split(primary: recording, secondary: timer))
+    }
+
+    @Test func strongerInputsWin() {
+        #expect(NotchStateMachine.resolve(docked: false, expanded: nil, hud: hud, activities: [media]) == .hud(type: hud))
+        #expect(NotchStateMachine.resolve(docked: false, expanded: .shelf, hud: hud, activities: [media]) == .expanded(tab: .shelf))
+        #expect(NotchStateMachine.resolve(docked: true, expanded: .shelf, hud: hud, activities: [media]) == .siriAura)
+    }
+
+    @MainActor @Test func windowGrowsBeforeTheStateChanges() {
+        let machine = NotchStateMachine(geometry: Self.notch)
+        var seen: [(NotchState, NotchState)] = []
+        machine.willTransition = { [unowned machine] in seen.append((machine.state, $0)) }
+        machine.expand(.home)
+        machine.expand(.home)
+        #expect(seen.count == 1)
+        #expect(seen.first?.0 == .idle && seen.first?.1 == .expanded(tab: .home))
+        machine.collapse()
+        #expect(machine.state == .idle)
+    }
+
+    @MainActor @Test func cameraHidesTheMicrophoneActivity() {
+        let manager = LiveActivityManager()
+        manager.set(Activity(kind: .microphone), for: .microphone)
+        manager.set(Activity(kind: .camera), for: .camera)
+        #expect(manager.activities.map(\.kind) == [.camera])
+        manager.set(nil, for: .camera)
+        #expect(manager.activities.map(\.kind) == [.microphone])
+    }
+
+    static let screen = CGRect(x: 100, y: 50, width: 1512, height: 982)
+    static let notch = NotchGeometry(mode: .notch, screenFrame: screen, restingSize: CGSize(width: 190, height: 32))
+    static let island = NotchGeometry(mode: .island, screenFrame: screen, restingSize: CGSize(width: 120, height: 28))
+
+    @Test(arguments: [notch, island]) func windowsArePinnedToTheTopCentre(geometry: NotchGeometry) {
+        for state in [NotchState.idle, .compact(primary: media), .expanded(tab: .home), .hud(type: hud), .siriAura] {
+            let frame = geometry.windowFrame(for: geometry.windowSize(for: state, auraWidth: 520))
+            #expect(frame.maxY == Self.screen.maxY)
+            #expect(abs(frame.midX - Self.screen.midX) <= 1)
+        }
+    }
+
+    @Test func restingNotchCoversExactlyTheCameraHousing() {
+        #expect(Self.notch.windowSize(for: .idle) == CGSize(width: 190, height: 32))
+    }
+
+    @Test func shapesStayInsideTheirRect() {
+        let rect = CGRect(x: 0, y: 0, width: 300, height: 40)
+        #expect(rect.insetBy(dx: -0.01, dy: -0.01).contains(NotchShape(topRadius: 6, bottomRadius: 13).path(in: rect).boundingRect))
+        #expect(NotchShape(topRadius: 50, bottomRadius: 500).path(in: rect).boundingRect.maxY <= 40.01)
+    }
+
+    @Test func fullscreenDetection() {
+        let display = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        #expect(FullscreenMonitor.covers(display, display: display, notch: 32))
+        #expect(FullscreenMonitor.covers(CGRect(x: 0, y: 32, width: 1512, height: 950), display: display, notch: 32))
+        #expect(!FullscreenMonitor.covers(CGRect(x: 0, y: 32, width: 1512, height: 950), display: display, notch: 0))
+        #expect(!FullscreenMonitor.covers(CGRect(x: 0, y: 32, width: 1512, height: 850), display: display, notch: 32))
+    }
+
+    @Test func dockedPanelSitsCentredBelowTheSurface() {
+        let origin = CampoDockingService.dockedOrigin(panel: CGSize(width: 520, height: 137), display: CGRect(x: 2560, y: -263, width: 1080, height: 1920), surfaceBottom: 48)
+        #expect(origin == CGPoint(x: 2840, y: -207))
+    }
+}
