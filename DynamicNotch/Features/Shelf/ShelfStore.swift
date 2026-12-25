@@ -81,12 +81,13 @@ final class ShelfStore {
     }
 }
 
+@MainActor
 enum FileDrop {
     static func urls(from providers: [NSItemProvider]) async -> [URL] {
         var urls: [URL] = []
         for provider in providers {
             let data: Data? = await withCheckedContinuation { continuation in
-                _ = provider.loadDataRepresentation(for: .fileURL) { data, _ in continuation.resume(returning: data) }
+                _ = provider.loadDataRepresentation(for: .fileURL) { @Sendable data, _ in continuation.resume(returning: data) }
             }
             if let data, let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL { urls.append(url) }
         }

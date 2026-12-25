@@ -271,4 +271,10 @@ final class MediaRemoteService {
             lyrics = (Int(count.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0) > 0 ? .available : .unavailable
         }
     }
+
+    #if DEBUG
+    func loadPreview(_ item: NowPlaying, artwork: CGImage?) {
+        publish(item, artwork: artwork.map(ArtworkUpdate.image) ?? .removed)
+    }
+    #endif
 }
