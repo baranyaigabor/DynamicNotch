@@ -1,0 +1,49 @@
+import Foundation
+
+/// A single entry of the compact island. Views derive ticking text from the dates.
+struct Activity: Identifiable, Equatable, Sendable {
+    enum Kind: String, CaseIterable, Sendable {
+        case recording, camera, meeting, timer, microphone, download, media, bridged
+
+        var priority: Int {
+            switch self {
+            case .recording: 100
+            case .camera: 90
+            case .meeting: 80
+            case .timer: 70
+            case .microphone: 60
+            case .download: 50
+            case .media: 40
+            case .bridged: 30
+            }
+        }
+    }
+
+    let kind: Kind
+    var title = ""
+    var startedAt: Date?
+    var endsAt: Date?
+    var progress: Double?
+    var isPaused = false
+    var url: URL?
+
+    var id: Kind { kind }
+}
+
+/// Collects activities from every source. The state machines sort by priority.
+@MainActor
+final class LiveActivityManager {
+    private var current: [Activity.Kind: Activity] = [:]
+    var onChange: (([Activity]) -> Void)?
+
+    /// Camera use nearly always implies the microphone, so the camera wins.
+    var activities: [Activity] {
+        current.values.filter { !($0.kind == .microphone && current[.camera] != nil) }
+    }
+
+    func set(_ activity: Activity?, for kind: Activity.Kind) {
+        guard current[kind] != activity else { return }
+        current[kind] = activity
+        onChange?(activities)
+    }
+}

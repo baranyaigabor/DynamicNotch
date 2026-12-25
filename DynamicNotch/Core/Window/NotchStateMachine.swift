@@ -1,0 +1,110 @@
+import SwiftUI
+
+enum NotchTab: String, CaseIterable, Equatable {
+    case home, shelf
+    var symbol: String { self == .home ? "house.fill" : "tray.full.fill" }
+    var title: String { self == .home ? "Home" : "Shelf" }
+}
+
+enum HUDType: Equatable {
+    case volume(level: Double, muted: Bool)
+    case brightness(level: Double)
+    case battery(percent: Int, charging: Bool, pluggedIn: Bool)
+    case bluetooth(name: String, symbol: String, battery: Int?, connected: Bool)
+}
+
+enum NotchState: Equatable {
+    case idle
+    case compact(primary: Activity)
+    case split(primary: Activity, secondary: Activity)
+    case expanded(tab: NotchTab)
+    case hud(type: HUDType)
+    case siriAura
+
+    var isExpanded: Bool { if case .expanded = self { true } else { false } }
+}
+
+/// One per display. Inputs go in, `resolve` picks the single visible state.
+@MainActor @Observable
+final class NotchStateMachine {
+    private(set) var state: NotchState = .idle
+    private(set) var auraWidth: CGFloat = 0
+    private(set) var showsAura = true
+    var geometry: NotchGeometry
+    var lastTab: NotchTab = .home
+
+    @ObservationIgnored private(set) var expandedTab: NotchTab?
+    @ObservationIgnored private var hud: HUDType?
+    @ObservationIgnored private var activities: [Activity] = []
+    @ObservationIgnored private var docked = false
+    @ObservationIgnored private var hudTask: Task<Void, Never>?
+    /// Called right before the animation, so the window can grow first.
+    @ObservationIgnored var willTransition: ((NotchState) -> Void)?
+
+    init(geometry: NotchGeometry) { self.geometry = geometry }
+
+    nonisolated static func resolve(docked: Bool, expanded: NotchTab?, hud: HUDType?, activities: [Activity]) -> NotchState {
+        if docked { return .siriAura }
+        if let expanded { return .expanded(tab: expanded) }
+        if let hud { return .hud(type: hud) }
+        let sorted = activities.sorted { $0.kind.priority > $1.kind.priority }
+        guard let first = sorted.first else { return .idle }
+        return sorted.count > 1 ? .split(primary: first, secondary: sorted[1]) : .compact(primary: first)
+    }
+
+    static var animation: Animation {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            ? .easeOut(duration: 0.15)
+            : .spring(response: 0.35, dampingFraction: 0.78)
+    }
+
+    var size: CGSize { geometry.size(for: state, auraWidth: auraWidth) }
+
+    func expand(_ tab: NotchTab? = nil) {
+        let target = tab ?? lastTab
+        lastTab = target
+        expandedTab = target
+        hud = nil
+        refresh()
+    }
+
+    func collapse() { expandedTab = nil; refresh() }
+
+    func setActivities(_ new: [Activity]) { activities = new; refresh() }
+
+    /// Transient feedback: one shot, 1.5 s, restarted by the next event.
+    func present(_ type: HUDType) {
+        guard expandedTab == nil, !docked else { return }
+        hud = type
+        refresh()
+        hudTask?.cancel()
+        hudTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            self?.hud = nil
+            self?.refresh()
+        }
+    }
+
+    func dock(width: CGFloat, aura: Bool) {
+        docked = true
+        expandedTab = nil
+        hud = nil
+        showsAura = aura
+        if auraWidth != width, state == .siriAura {
+            auraWidth = width
+            willTransition?(.siriAura)
+        }
+        auraWidth = width
+        refresh()
+    }
+
+    func undock() { guard docked else { return }; docked = false; refresh() }
+
+    private func refresh() {
+        let next = Self.resolve(docked: docked, expanded: expandedTab, hud: hud, activities: activities)
+        guard next != state else { return }
+        willTransition?(next)
+        withAnimation(Self.animation) { state = next }
+    }
+}
