@@ -58,7 +58,7 @@ final class AppSettings {
         self.defaults = defaults
         func flag(_ key: String, _ fallback: Bool = true) -> Bool { defaults.object(forKey: key) as? Bool ?? fallback }
         func choice<T: RawRepresentable>(_ key: String, _ fallback: T) -> T where T.RawValue == String {
-            defaults.string(forKey: key).flatMap(T.init) ?? fallback
+            defaults.string(forKey: key).flatMap { T(rawValue: $0) } ?? fallback
         }
         theme = choice("theme", .liquidGlass)
         displayMode = choice("displayMode", .all)
