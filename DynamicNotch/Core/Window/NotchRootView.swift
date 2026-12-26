@@ -37,20 +37,21 @@ struct NotchRootView: View {
             .frame(width: size.width, height: size.height, alignment: .top)
             .background { background(glass: glass) }
             .clipShape(shape)
+            // The rim and the glow are always there and only fade. An inserted view would start
+            // at the final size instead of moving with the shape.
             .overlay {
-                if glass {
-                    // Bright at the bottom rim, gone where the shape meets the screen edge.
-                    shape.stroke(LinearGradient(colors: [.white.opacity(machine.geometry.mode == .notch ? 0 : 0.10), .white.opacity(0.32)],
-                                                startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                }
+                // Bright at the bottom rim, gone where the shape meets the screen edge.
+                shape.stroke(LinearGradient(colors: [.white.opacity(machine.geometry.mode == .notch ? 0 : 0.10), .white.opacity(0.32)],
+                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .opacity(glass ? 1 : 0)
             }
             // Behind the black surface, so the light only shows around its edge.
             .background {
-                if state == .siriAura, machine.showsAura {
-                    SiriAuraView(geometry: machine.geometry, isLowPower: services.power.isLowPower)
-                        .padding(-SiriAuraView.AuraView.margin)
-                        .transition(.opacity)
-                }
+                let isLit = state == .siriAura && machine.showsAura
+                SiriAuraView(mode: machine.geometry.mode, isActive: isLit, isLowPower: services.power.isLowPower,
+                             topRadius: machine.geometry.topRadius(for: state), bottomRadius: machine.geometry.bottomRadius(for: state))
+                    .padding(-SiriAuraView.margin)
+                    .opacity(isLit ? 1 : 0)
             }
             .contentShape(shape)
             .onTapGesture { if !machine.state.isExpanded { machine.expand() } }
