@@ -24,6 +24,7 @@
 		239923CE81580D4D09474490 /* NotchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66DB98D3492FA9C0B8C7DE4B /* NotchRootView.swift */; };
 		27681A2191B4430EED21DC3C /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4F252396F24D29FD940650B0 /* UniformTypeIdentifiers.framework */; };
 		277352591D0CA9099A435F96 /* TimerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F280C2D435A59294E83F7F32 /* TimerService.swift */; };
+		28075AC1E5A9D800A522A7E9 /* DockProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2FA8EA7EE985EE5304DB51 /* DockProbe.swift */; };
 		28DFD2CFCBE993C1B0863A00 /* IslandStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 190D130901136BB909C68E9C /* IslandStyles.swift */; };
 		2947D0CB53CE4E614E0ADB04 /* MediaRemote.m in Sources */ = {isa = PBXBuildFile; fileRef = 7352BC9B64C16333B4F8B037 /* MediaRemote.m */; };
 		2AE5262033555597D33C3C22 /* MediaRemoteService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 580B3F669E5765324B22F714 /* MediaRemoteService.swift */; };
@@ -179,6 +180,7 @@
 		6CE2D2E7770B2370E0DEB621 /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
 		6F423E9D17CC79B9557C4E23 /* ShelfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfView.swift; sourceTree = "<group>"; };
 		7352BC9B64C16333B4F8B037 /* MediaRemote.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MediaRemote.m; sourceTree = "<group>"; };
+		7B2FA8EA7EE985EE5304DB51 /* DockProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockProbe.swift; sourceTree = "<group>"; };
 		7C91D973AB251698B42EDE6F /* SystemHUDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemHUDView.swift; sourceTree = "<group>"; };
 		7EC3E6E4C48DFA2107211537 /* DynamicNotchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DynamicNotchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7EFAD344874F0286D1C2D7BB /* DownloadMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadMonitor.swift; sourceTree = "<group>"; };
@@ -271,6 +273,7 @@
 		22B9A5F7724B24069B3C42B7 /* Debug */ = {
 			isa = PBXGroup;
 			children = (
+				7B2FA8EA7EE985EE5304DB51 /* DockProbe.swift */,
 				5DF7C0D646186336E9B4572D /* FrameProbe.swift */,
 				0091B0320860D2AB88BAAD9B /* Snapshots.swift */,
 			);
@@ -788,6 +791,7 @@
 				E455257FC4682A5AFDD37BC3 /* CompactPillView.swift in Sources */,
 				3498A80920BC14DDEE184123 /* CoreAudioSupport.swift in Sources */,
 				35EB2032C38D5D2C25DBC820 /* DayWheel.swift in Sources */,
+				28075AC1E5A9D800A522A7E9 /* DockProbe.swift in Sources */,
 				8D74284A55F2D474F9B4F1D1 /* DownloadMonitor.swift in Sources */,
 				120E9BE7FB72F8B49E3F3363 /* DragMonitor.swift in Sources */,
 				E434256AAB6B93FC1F9A9C07 /* FrameProbe.swift in Sources */,
