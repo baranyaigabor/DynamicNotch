@@ -22,6 +22,13 @@ extension AXUIElement {
         return AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cgSize, &size) ? size : nil
     }
 
+    /// Position and size from one answer. Read one after the other they can belong to different moments.
+    var frame: CGRect? {
+        guard let value = value("AXFrame"), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var frame = CGRect.zero
+        return AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cgRect, &frame) ? frame : nil
+    }
+
     var position: CGPoint? {
         guard let value = value(kAXPositionAttribute), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var point = CGPoint.zero

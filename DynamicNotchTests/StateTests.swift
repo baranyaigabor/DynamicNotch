@@ -101,10 +101,24 @@ struct StateTests {
 
     @Test func siriPhasesFollowTheCanvasAnimation() {
         typealias Service = CampoDockingService
-        #expect(Service.nextPhase(.closed, isCanvas: true) == .opening)
-        #expect(Service.nextPhase(.opening, isCanvas: false) == .open)
-        #expect(Service.nextPhase(.open, isCanvas: true) == .closing)
+        #expect(Service.nextPhase(.closed, isCanvas: true, isDismissed: false) == .opening)
+        #expect(Service.nextPhase(.opening, isCanvas: false, isDismissed: false) == .open)
+        // Typing makes the panel grow through the canvas. The glow has to stay.
+        #expect(Service.nextPhase(.open, isCanvas: true, isDismissed: false) == .resizing)
+        #expect(Service.nextPhase(.resizing, isCanvas: false, isDismissed: false) == .open)
+        #expect(Service.nextPhase(.open, isCanvas: true, isDismissed: true) == .closing)
+        #expect(Service.nextPhase(.resizing, isCanvas: true, isDismissed: true) == .closing)
+        // Escape can also just clear the text, without a canvas.
+        #expect(Service.nextPhase(.open, isCanvas: false, isDismissed: true) == .open)
         // Closing reports the canvas several times and must not open again.
-        #expect(Service.nextPhase(.closing, isCanvas: true) == .closing)
+        #expect(Service.nextPhase(.closing, isCanvas: true, isDismissed: false) == .closing)
+    }
+
+    @Test func slideStartsFastAndEndsExactly() {
+        let start = CGPoint(x: 604, y: 200), target = CGPoint(x: 604, y: 40)
+        let path = (0...10).map { CampoDockingService.slidePoint(from: start, to: target, progress: Double($0) / 10).y }
+        #expect(path.first == 200 && path.last == 40)
+        #expect(path == path.sorted(by: >))
+        #expect(path[0] - path[1] > path[8] - path[9])
     }
 }

@@ -14,7 +14,7 @@ final class NotchWindowController {
     private var hoverTask: Task<Void, Never>?
     private var isDragging = false
     private var lastExit = Date.distantPast
-    private var isHidden = false
+    private(set) var isHidden = false
     private var scroll = CGSize.zero
     private var scrollHandled = false
 
