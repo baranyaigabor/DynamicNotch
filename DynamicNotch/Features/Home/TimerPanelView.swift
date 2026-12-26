@@ -20,24 +20,31 @@ struct TimerPanelView: View {
     }
 
     private var presets: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(58), spacing: 8), count: 4), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(WatchCircle.size), spacing: 8), count: 4), spacing: 8) {
             ForEach([1, 3, 5, 10, 15, 30, 60], id: \.self) { minutes in
                 circle("\(minutes) minutes") { timer.start(seconds: Double(minutes) * 60) } label: {
-                    VStack(spacing: -2) {
-                        Text("\(minutes)").font(.system(size: 20, weight: .medium, design: .rounded))
-                        Text("MIN").font(.system(size: 8, weight: .semibold, design: .rounded))
+                    VStack(spacing: -1) {
+                        Text("\(minutes)").font(.system(size: 22, weight: .medium, design: .rounded)).foregroundStyle(.white)
+                        Text("MIN").font(.system(size: 9, weight: .semibold, design: .rounded)).foregroundStyle(WatchCircle.orange)
                     }
                 }
             }
-            circle("Custom timer") { panel = .customTimer } label: { Image(systemName: "plus").font(.system(size: 20, weight: .medium)) }
+            circle("Custom timer") { panel = .customTimer } label: {
+                Image(systemName: "plus").font(.system(size: 22, weight: .medium)).foregroundStyle(.white)
+            }
         }
     }
 
+    /// A button of the Apple Watch's Timers app: a gray disc with an orange ring just inside its edge.
     private func circle(_ name: String, action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
         Button { Haptics.tap(services.settings); action() } label: {
-            label().foregroundStyle(.orange).frame(width: 56, height: 56).background(.orange.opacity(0.2), in: .circle).contentShape(.circle)
+            label()
+                .frame(width: WatchCircle.size, height: WatchCircle.size)
+                .background(WatchCircle.fill, in: .circle)
+                .overlay { Circle().inset(by: WatchCircle.rim).strokeBorder(WatchCircle.orange, lineWidth: WatchCircle.ring) }
+                .contentShape(.circle)
         }
-        .buttonStyle(IslandButtonStyle(cornerRadius: 28))
+        .buttonStyle(IslandButtonStyle(cornerRadius: WatchCircle.size / 2))
         .accessibilityLabel(name)
         .help(name)
     }
@@ -73,6 +80,13 @@ struct TimerPanelView: View {
     private func button(_ title: String, _ tint: Color, action: @escaping () -> Void) -> some View {
         Button(title) { Haptics.tap(services.settings); action() }.buttonStyle(CapsuleButtonStyle(tint: tint))
     }
+}
+
+/// Measured from a watchOS screenshot, scaled to the notch.
+private enum WatchCircle {
+    static let size: CGFloat = 62, rim: CGFloat = 1.6, ring: CGFloat = 1.8
+    static let orange = Color(red: 0.945, green: 0.639, blue: 0.329)
+    static let fill = Color(red: 0.172, green: 0.168, blue: 0.166)
 }
 
 /// Hours, minutes and seconds on wheels, as in the Apple Watch's Timers app.
