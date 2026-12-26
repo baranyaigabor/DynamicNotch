@@ -7,6 +7,13 @@ import Foundation
 @MainActor
 final class PrivacyMonitor {
     var onChange: ((Activity.Kind, Activity?) -> Void)?
+    /// Separate, because macOS shows this one in the menu bar as well.
+    var watchesScreen = false {
+        didSet {
+            guard watchesScreen != oldValue else { return }
+            if watchesScreen { ScreenWatcher.shared.start() } else { ScreenWatcher.shared.stop(); report(.recording, active: false) }
+        }
+    }
     private var running = false
     private var cameraListeners: [CameraListener] = []
     private var cameraListListener: CameraListener?
@@ -17,6 +24,8 @@ final class PrivacyMonitor {
     private static let audioSystem = AudioObjectID(kAudioObjectSystemObject)
     private static let cameraSystem = CMIOObjectID(kCMIOObjectSystemObject)
 
+    init() { ScreenWatcher.shared.onChange = { [weak self] in self?.report(.recording, active: $0) } }
+
     func start() {
         guard !running else { return }
         running = true
@@ -24,8 +33,6 @@ final class PrivacyMonitor {
         reloadCameras()
         processListListener = AudioListener(Self.audioSystem, AudioProperty.address(kAudioHardwarePropertyProcessObjectList)) { [weak self] in self?.reloadAudioProcesses() }
         reloadAudioProcesses()
-        ScreenWatcher.shared.onChange = { [weak self] in self?.report(.recording, active: $0) }
-        ScreenWatcher.shared.start()
     }
 
     func stop() {
@@ -35,8 +42,7 @@ final class PrivacyMonitor {
         cameraListListener = nil
         processListListener = nil
         processListeners = [:]
-        ScreenWatcher.shared.stop()
-        for kind in [Activity.Kind.camera, .microphone, .recording] { report(kind, active: false) }
+        for kind in [Activity.Kind.camera, .microphone] { report(kind, active: false) }
     }
 
     private func report(_ kind: Activity.Kind, active: Bool) {

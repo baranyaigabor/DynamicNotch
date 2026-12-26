@@ -46,7 +46,8 @@ struct NotchGeometry: Equatable {
     /// Space the content has to leave free for the camera housing.
     var cameraWidth: CGFloat { mode == .notch ? restingSize.width : 44 }
     var bubbleSize: CGFloat { barHeight }
-    func bubbleWidth(for activity: Activity) -> CGFloat { bubbleSize }
+    /// Screen sharing keeps the wide shape it has in the menu bar.
+    func bubbleWidth(for activity: Activity) -> CGFloat { activity.kind == .recording ? ScreenSharingPill.size.width : bubbleSize }
 
     func size(for state: NotchState) -> CGSize {
         if state.isAtRest { return restingSize }

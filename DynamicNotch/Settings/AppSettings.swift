@@ -48,6 +48,7 @@ final class AppSettings {
     var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
     var opensOnDrag: Bool { didSet { save(opensOnDrag, "opensOnDrag") } }
     var privacyIndicators: Bool { didSet { save(privacyIndicators, "privacyIndicators") } }
+    var screenIndicator: Bool { didSet { save(screenIndicator, "screenIndicator") } }
     var downloads: Bool { didSet { save(downloads, "downloads") } }
     var volumeHUD: Bool { didSet { save(volumeHUD, "volumeHUD") } }
     var brightnessHUD: Bool { didSet { save(brightnessHUD, "brightnessHUD") } }
@@ -78,6 +79,7 @@ final class AppSettings {
         meetingCountdown = flag("meetingCountdown")
         opensOnDrag = flag("opensOnDrag")
         privacyIndicators = flag("privacyIndicators")
+        screenIndicator = flag("screenIndicator")
         downloads = flag("downloads")
         volumeHUD = flag("volumeHUD")
         brightnessHUD = flag("brightnessHUD")
