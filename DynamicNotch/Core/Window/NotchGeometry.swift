@@ -42,7 +42,8 @@ struct NotchGeometry: Equatable {
 
     var topGap: CGFloat { mode == .island ? Self.islandTopGap : 0 }
     var headerHeight: CGFloat { max(restingSize.height, 32) }
-    var barHeight: CGFloat { mode == .notch ? restingSize.height : 34 }
+    /// One point more than the camera housing, which would otherwise cover half of the bottom rim.
+    var barHeight: CGFloat { mode == .notch ? restingSize.height + 1 : 34 }
     /// Space the content has to leave free for the camera housing.
     var cameraWidth: CGFloat { mode == .notch ? restingSize.width : 44 }
     var bubbleSize: CGFloat { barHeight }
