@@ -14,6 +14,7 @@ enum Snapshots {
         if only == nil || only == "swipe" { scheduleWheel() }
         if only == nil || only == "mute-motion" { muteMotion(to: folder) }
         if only == nil || only == "lyrics-motion" { lyricsMotion(to: folder) }
+        if only == nil || only == "home-motion" { homeMotion(to: folder) }
         if UserDefaults.standard.bool(forKey: "quick") { return }
         let services = AppServices.preview()
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
@@ -130,6 +131,43 @@ enum Snapshots {
         wait(0.1); let middle = scroll.contentView.bounds.minX
         wait(0.8); print("WHEEL returned ->", day(), "animated", middle != before && middle != scroll.contentView.bounds.minX)
         save("wheel-end.png")
+        window.orderOut(nil)
+    }
+
+    /// Films what happens on Home when the timer opens and closes and when the lyrics are switched off and on.
+    static func homeMotion(to folder: URL) {
+        let services = AppServices.preview()
+        guard let item = services.media.nowPlaying else { return }
+        services.settings.onlineLyrics = true
+        services.lyrics.loadPreview(.synced((0..<12).map { .init(time: 70 + Double($0) * 6, text: "Invented line number \($0 + 1)") }), for: item)
+        let machine = NotchStateMachine(geometry: NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), restingSize: CGSize(width: 185, height: 32)))
+        machine.expand(.home)
+        let size = CGSize(width: 700, height: 210)
+        let host = NSHostingView(rootView: NotchRootView(machine: machine).environment(services))
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: .now + 1)
+        let timer = Activity(kind: .timer, title: "Timer", startedAt: .now, endsAt: .now + 300)
+        let steps: [() -> Void] = [{ machine.panel = .timer }, { machine.panel = .main }, { services.settings.showsLyrics = false }, { services.settings.showsLyrics = true },
+                                   { services.loadPreview(ongoing: [timer]) }, { services.loadPreview(ongoing: []) }]
+        let strip = NSImage(size: CGSize(width: size.width * 5, height: size.height * Double(steps.count)))
+        for (row, step) in steps.enumerated() {
+            let start = Date.now
+            step()
+            for (column, delay) in [0.04, 0.1, 0.18, 0.28, 0.8].enumerated() {
+                RunLoop.main.run(until: start + delay)
+                guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { continue }
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                strip.lockFocus()
+                bitmap.draw(in: CGRect(x: size.width * Double(column), y: size.height * Double(steps.count - 1 - row), width: size.width - 6, height: size.height - 6))
+                strip.unlockFocus()
+            }
+        }
+        if let data = strip.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) {
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "home-motion.png"))
+        }
         window.orderOut(nil)
     }
 

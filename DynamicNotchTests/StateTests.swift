@@ -77,6 +77,15 @@ struct StateTests {
         #expect(NotchTab.shelf.neighbour(1, in: all) == .shelf)
     }
 
+    @MainActor @Test func aFileOnItsWayInDoesNotDecideTheNextOpening() {
+        let machine = NotchStateMachine(geometry: Self.notch)
+        machine.expand(.shelf, remembers: false)
+        #expect(machine.state == .expanded(tab: .shelf))
+        machine.collapse()
+        machine.expand()
+        #expect(machine.state == .expanded(tab: .home))
+    }
+
     @MainActor @Test func turningATabOffLeavesIt() {
         let machine = NotchStateMachine(geometry: Self.notch)
         machine.expand(.reminders)

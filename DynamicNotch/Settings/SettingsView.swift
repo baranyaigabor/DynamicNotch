@@ -123,7 +123,7 @@ private struct HomeSettings: View {
                 Toggle("Show the Reminders tab", isOn: $settings.reminders)
             }
             Section("Shelf") {
-                Toggle("Open when you drag a file", isOn: $settings.opensOnDrag)
+                Toggle("Open when you drag a file to the notch", isOn: $settings.opensOnDrag)
             }
         }
         .formStyle(.grouped)

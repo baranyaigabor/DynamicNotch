@@ -44,6 +44,8 @@ final class AppSettings {
     var media: Bool { didSet { save(media, "media") } }
     /// Sends the track title, artist, album and length to LRCLIB. Off by default because it uses the network.
     var onlineLyrics: Bool { didSet { save(onlineLyrics, "onlineLyrics") } }
+    /// The button in the player. Only matters while a song has lyrics.
+    var showsLyrics: Bool { didSet { save(showsLyrics, "showsLyrics") } }
     var calendar: Bool { didSet { save(calendar, "calendar") } }
     var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
     var agents: Bool { didSet { save(agents, "agents") } }
@@ -78,6 +80,7 @@ final class AppSettings {
         customTimer = defaults.object(forKey: "customTimer") == nil ? 120 : defaults.integer(forKey: "customTimer")
         media = flag("media")
         onlineLyrics = flag("onlineLyrics", false)
+        showsLyrics = flag("showsLyrics")
         calendar = flag("calendar")
         meetingCountdown = flag("meetingCountdown")
         agents = flag("agents")

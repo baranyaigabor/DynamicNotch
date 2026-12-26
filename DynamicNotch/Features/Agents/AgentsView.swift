@@ -223,6 +223,10 @@ struct AgentsView: View {
 
                 Spacer(minLength: 2)
 
+                // These are sent from their own app.
+                if ready, !selected, provider.opensApp {
+                    Image(systemName: "arrow.up.forward").font(.system(size: 9, weight: .semibold)).foregroundStyle(.tertiary)
+                }
                 if ready, selected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 11))

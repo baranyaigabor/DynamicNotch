@@ -116,12 +116,13 @@ final class NotchStateMachine {
 
     var size: CGSize { geometry.size(for: state) }
 
-    func expand(_ tab: NotchTab? = nil) {
+    /// The next opening shows the same tab again, unless it only opened for a file on its way in.
+    func expand(_ tab: NotchTab? = nil, remembers: Bool = true) {
         let rings = activities.contains(where: \.isRinging)
         if expandedTab == nil { panel = rings ? .timer : .main }
         let wanted = tab ?? (rings ? .home : lastTab)
         let target = tabs.contains(wanted) ? wanted : .home
-        lastTab = target
+        if remembers { lastTab = target }
         expandedTab = target
         hud = nil
         refresh()
