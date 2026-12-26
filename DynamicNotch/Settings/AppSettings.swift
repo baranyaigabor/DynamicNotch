@@ -38,6 +38,9 @@ final class AppSettings {
     var haptics: Bool { didSet { save(haptics, "haptics") } }
     var hidesInFullscreen: Bool { didSet { save(hidesInFullscreen, "hidesInFullscreen") } }
 
+    /// Last length chosen on the timer wheels, in seconds.
+    var customTimer: Int { didSet { save(customTimer, "customTimer") } }
+
     var media: Bool { didSet { save(media, "media") } }
     /// Sends the track title, artist, album and length to LRCLIB. Off by default because it uses the network.
     var onlineLyrics: Bool { didSet { save(onlineLyrics, "onlineLyrics") } }
@@ -68,6 +71,7 @@ final class AppSettings {
         hoverDelay = defaults.object(forKey: "hoverDelay") == nil ? 0.18 : defaults.double(forKey: "hoverDelay")
         haptics = flag("haptics")
         hidesInFullscreen = flag("hidesInFullscreen")
+        customTimer = defaults.object(forKey: "customTimer") == nil ? 120 : defaults.integer(forKey: "customTimer")
         media = flag("media")
         onlineLyrics = flag("onlineLyrics", false)
         calendar = flag("calendar")
