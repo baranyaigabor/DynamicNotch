@@ -24,6 +24,12 @@ final class NotchPanel: NSPanel {
         appearance = NSAppearance(named: .darkAqua)
     }
 
+    /// Ordering out drops the window from every space, so it joins again each time.
+    override func orderFrontRegardless() {
+        super.orderFrontRegardless()
+        NotchSpace.shared.add(self)
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     /// AppKit would otherwise push the panel below the menu bar.
@@ -48,6 +54,48 @@ final class NotchPanel: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         if event.type == .scrollWheel, onScroll?(event) == true { return }
         super.sendEvent(event)
+    }
+}
+
+/// A space of its own above the desktops. Changing desktops slides everything inside them,
+/// and `.stationary` only covers Mission Control, so this is what keeps the notch in place.
+/// There is no public API for this. Without the symbols the panel slides along as before.
+@MainActor
+private final class NotchSpace {
+    static let shared = NotchSpace()
+    /// Above the desktops (0) and far below the lock screen (300).
+    private static let level: Int32 = 1
+
+    private typealias Connection = @convention(c) () -> Int32
+    private typealias Create = @convention(c) (Int32, Int32, CFDictionary?) -> UInt64
+    private typealias SetLevel = @convention(c) (Int32, UInt64, Int32) -> Int32
+    private typealias Show = @convention(c) (Int32, CFArray) -> Void
+    private typealias AddWindows = @convention(c) (Int32, CFArray, CFArray) -> Void
+
+    private let connection: Int32
+    private let space: UInt64
+    private let addWindows: AddWindows?
+
+    private init() {
+        let handle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
+        func load<T>(_ name: String, _ type: T.Type) -> T? { dlsym(handle, name).map { unsafeBitCast($0, to: type) } }
+        guard let main = load("SLSMainConnectionID", Connection.self), let create = load("SLSSpaceCreate", Create.self),
+              let setLevel = load("SLSSpaceSetAbsoluteLevel", SetLevel.self), let show = load("SLSShowSpaces", Show.self),
+              let add = load("SLSAddWindowsToSpaces", AddWindows.self) else {
+            (connection, space, addWindows) = (0, 0, nil)
+            return
+        }
+        connection = main()
+        space = create(connection, 1, nil)
+        addWindows = space == 0 ? nil : add
+        guard space != 0 else { return }
+        _ = setLevel(connection, space, Self.level)
+        show(connection, [NSNumber(value: space)] as CFArray)
+    }
+
+    func add(_ window: NSWindow) {
+        guard window.windowNumber > 0 else { return }
+        addWindows?(connection, [NSNumber(value: window.windowNumber)] as CFArray, [NSNumber(value: space)] as CFArray)
     }
 }
 
