@@ -15,7 +15,7 @@
 ![SIP](https://img.shields.io/badge/SIP-ON-39FF88?style=for-the-badge&labelColor=0B0B12)
 ![Idle](https://img.shields.io/badge/Zero-Idle-FF4FD8?style=for-the-badge&labelColor=0B0B12)
 
-<img src="assets/screenshots/notch-home.png" width="760" alt="Home with player and calendar">
+<img src="assets/screenshots/notch-home.png" width="760" alt="Home with player and lyrics">
 
 </div>
 
@@ -23,15 +23,15 @@
 
 | | |
 | :--- | :--- |
-| 🎵 **Now Playing** | Shows whatever is really playing, browser videos included. Cover, seek bar, output picker and optional synced lyrics |
-| 📅 **Calendar** | Endless day wheel, daily events and a one-click **Join** for Zoom, Meet and Teams |
+| 🎵 **Now Playing** | Home shows whatever is really playing, browser videos included, with cover, seek bar and output picker. Optional lyrics follow the song beside it, a click on a line jumps there |
+| 📅 **Calendar** | Its own tab with an endless day wheel, the events of the day and a one-click **Join** for Zoom, Meet and Teams |
 | 🤖 **Agents** | Hand a small task to your own Claude Code or Codex, now or on a schedule, and read the answer in the notch. Or open it in Antigravity or T3 Code |
 | ✅ **Reminders** | Overdue and today's reminders. Tick them off, or add one by typing "dentist tomorrow at 9", in English or Hungarian |
 | 🎙 **Mute everywhere** | One click during a call mutes every microphone, until the call ends or you unmute. Names a microphone macOS cannot mute |
 | 📥 **Shelf** | Opens when you drag a file. Keep references, preview with Quick Look, drag them out again |
 | 📡 **AirDrop** | Drop files on the zone to open the native AirDrop sheet |
 | ⏱ **Timer** | Presets and scroll wheels for any length, like on the Apple Watch. Rings with a bell and a buzz on your trackpad, for up to a minute |
-| 🟢 **Live Activities** | Timer, downloads, meeting countdown, camera, microphone and screen recording |
+| 🟢 **Live Activities** | Timer, downloads, meeting countdown, agents and screen recording, in the closed notch and on Home. Camera and microphone are a colored dot |
 | 🔊 **System feedback** | Volume and brightness in place of the macOS display, charging and Bluetooth devices |
 | ✨ **Siri and Spotlight** | Docks the system panel below the notch, with a colored aura for Siri |
 | 🖥 **Every display** | Measures the real notch, or uses your Mac model's size on external monitors. Can also float as an island |
@@ -39,7 +39,8 @@
 <div align="center">
 <img src="assets/screenshots/notch-shelf.png" width="49%" alt="Shelf"> <img src="assets/screenshots/island-home.png" width="49%" alt="Floating island">
 <img src="assets/screenshots/notch-split.png" width="49%" alt="Two activities"> <img src="assets/screenshots/island-siri.png" width="49%" alt="Siri aura">
-<img src="assets/screenshots/notch-timer.png" width="49%" alt="Custom timer with scroll wheels">
+<img src="assets/screenshots/notch-timer.png" width="49%" alt="Custom timer with scroll wheels"> <img src="assets/screenshots/notch-calendar.png" width="49%" alt="Calendar">
+<img src="assets/screenshots/notch-agents.png" width="49%" alt="Agents"> <img src="assets/screenshots/notch-reminders.png" width="49%" alt="Reminders">
 </div>
 
 <div align="center">
@@ -74,8 +75,9 @@ The project signs ad hoc, so no developer account is needed. macOS then forgets 
 | Gear / power icon | Settings / quit. There is no menu bar item |
 | Open the app again | Opens the notch |
 | Swipe left / right with two fingers | Switch between the tabs |
-| Swipe down / up | Open / close. Agents and Reminders scroll instead of closing |
-| Swipe over the calendar | Go through the days, without a limit. The arrows jump a week |
+| Swipe down / up | Open / close. Lists and lyrics scroll instead of closing |
+| Swipe over the days in Calendar | Go through the days, without a limit. The arrows jump a week |
+| Scroll or click the lyrics | Look around, they follow the song again after three seconds. A click jumps to that line |
 | Trackpad tap | Felt when the pointer enters the notch, on swipes, over a drop zone and when changing days. Can be turned off |
 | Click a shelf file, or press Space on it | Quick Look |
 
