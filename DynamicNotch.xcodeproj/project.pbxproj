@@ -42,6 +42,7 @@
 		50E054667113448111F10C4D /* ParentWatch.m in Sources */ = {isa = PBXBuildFile; fileRef = 4F631F90321DDF4B61297DDA /* ParentWatch.m */; };
 		534CE93EACC227968E55E52E /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFDCCA3979170118196411C0 /* StateTests.swift */; };
 		59BDE4F0E15685D1274F6AD9 /* CampoDockingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335EB3955D0A283A582F7158 /* CampoDockingService.swift */; };
+		5E0F2FE07E4BEB9498831960 /* TimerDone.caf in Resources */ = {isa = PBXBuildFile; fileRef = 357DD43073DBD6F7F304FB40 /* TimerDone.caf */; };
 		651AD7E55F6A188A0B4B6C9C /* ShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F423E9D17CC79B9557C4E23 /* ShelfView.swift */; };
 		657FC99B80D8C1CE3125EA46 /* get.h in Headers */ = {isa = PBXBuildFile; fileRef = B3ED85DE7E2910DCD524E881 /* get.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		65AEEF15C67858ACAC85A186 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C738BB7B584FD2310C5471 /* AppDelegate.swift */; };
@@ -141,6 +142,7 @@
 		2FACD8D0310F584A6246ACB4 /* commands.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = commands.m; sourceTree = "<group>"; };
 		3206C187914A70996BC258DC /* stream.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = stream.m; sourceTree = "<group>"; };
 		335EB3955D0A283A582F7158 /* CampoDockingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampoDockingService.swift; sourceTree = "<group>"; };
+		357DD43073DBD6F7F304FB40 /* TimerDone.caf */ = {isa = PBXFileReference; path = TimerDone.caf; sourceTree = "<group>"; };
 		44C359DB93A5B95D633A57F7 /* ServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceTests.swift; sourceTree = "<group>"; };
 		47CDE4ABF9186233B11293F4 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 		4816FFC9117DD81489AD2009 /* commands.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = commands.h; sourceTree = "<group>"; };
@@ -528,6 +530,7 @@
 			children = (
 				89E03C6B9D99CD8B096E0B02 /* Assets.xcassets */,
 				0C3E6CFA97FF783C862E344E /* logo-white.svg */,
+				357DD43073DBD6F7F304FB40 /* TimerDone.caf */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -705,6 +708,7 @@
 			files = (
 				88172F16A7051C08DF4DFCCA /* Assets.xcassets in Resources */,
 				C548886854E748DB5C6072F8 /* mediaremote-adapter-LICENSE in Resources */,
+				5E0F2FE07E4BEB9498831960 /* TimerDone.caf in Resources */,
 				EE938BD1A98FF4A314A46ADE /* active-player.pl in Resources */,
 				8AB20B6C6476AF0BCC3B7141 /* logo-white.svg in Resources */,
 				E56A121E6AA72B693E79D3DA /* mediaremote-adapter.pl in Resources */,
