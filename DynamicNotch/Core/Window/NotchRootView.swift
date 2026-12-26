@@ -117,6 +117,8 @@ private struct ExpandedView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
         }
+        .onAppear { Haptics.prepareWheels() }
+        .onDisappear { Haptics.releaseWheels() }
     }
 
     private var header: some View {

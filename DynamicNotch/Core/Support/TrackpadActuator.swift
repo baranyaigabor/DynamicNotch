@@ -1,8 +1,8 @@
 import Foundation
 
-/// Strong pulses on every Force Touch trackpad, the built-in one and Magic Trackpads alike.
-/// `NSHapticFeedbackManager` only has light taps and needs a finger on the trackpad, which an
-/// alarm cannot expect. There is no public API for this; without the symbols nothing happens.
+/// Drives every Force Touch trackpad directly, the built-in one and Magic Trackpads alike.
+/// `NSHapticFeedbackManager` only has light taps, which get lost under scrolling fingers, and
+/// needs a finger on the trackpad, which an alarm cannot expect. There is no public API for this; without the symbols nothing happens.
 /// An actor, because opening the devices takes up to half a second.
 actor TrackpadActuator {
     private typealias CreateList = @convention(c) () -> Unmanaged<CFArray>?
@@ -15,8 +15,8 @@ actor TrackpadActuator {
     private static func load<T>(_ name: String, _ type: T.Type) -> T? { dlsym(handle, name).map { unsafeBitCast($0, to: type) } }
     private static let actuate = load("MTActuatorActuate", Actuate.self)
     private static let close = load("MTActuatorClose", Simple.self)
-    /// The strongest of the built-in click patterns.
-    private static let strong: Int32 = 6
+    /// Built-in click patterns.
+    enum Pattern: Int32 { case detent = 4, alarm = 6 }
 
     private var actuators: [CFTypeRef] = []
 
@@ -35,10 +35,15 @@ actor TrackpadActuator {
         return actuators.count
     }
 
+    func close() {
+        for actuator in actuators { _ = Self.close?(actuator) }
+        actuators = []
+    }
+
     isolated deinit { for actuator in actuators { _ = Self.close?(actuator) } }
 
     /// False when a trackpad did not accept the pulse.
-    @discardableResult func pulse() -> Bool {
-        actuators.map { Self.actuate?($0, Self.strong, 0, 0, 0) == 0 }.allSatisfy { $0 }
+    @discardableResult func pulse(_ pattern: Pattern) -> Bool {
+        actuators.map { Self.actuate?($0, pattern.rawValue, 0, 0, 0) == 0 }.allSatisfy { $0 }
     }
 }

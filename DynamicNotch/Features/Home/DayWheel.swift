@@ -99,7 +99,7 @@ struct DayWheel: View {
         centered = index
         let day = DayIndex.date(at: index)
         guard day != calendar.selectedDay else { return }
-        Haptics.tap(services.settings)
+        Haptics.detent(services.settings)
         calendar.selectedDay = day
     }
 
