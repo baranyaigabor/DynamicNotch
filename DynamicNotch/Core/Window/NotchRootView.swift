@@ -51,7 +51,7 @@ struct NotchRootView: View {
                 SiriAuraView(mode: machine.geometry.mode, isActive: isLit, isLowPower: services.power.isLowPower,
                              topRadius: machine.geometry.topRadius(for: state), bottomRadius: machine.geometry.bottomRadius(for: state))
                     .padding(-SiriAuraView.margin)
-                    .opacity(isLit ? 1 : 0)
+                    .animation(NotchStateMachine.glow) { $0.opacity(isLit ? 1 : 0) }
             }
             .contentShape(shape)
             .onTapGesture { if !machine.state.isExpanded { machine.expand() } }
