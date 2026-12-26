@@ -113,15 +113,23 @@ final class AgentTaskService {
         for provider in AgentProvider.allCases {
             customPaths[provider] = tools.customPath(for: provider)
             executables[provider] = tools.executable(for: provider)
+            if provider.opensApp {
+                availability[provider] = tools.app(for: provider) == nil ? .missing : .ready
+                continue
+            }
             guard let executable = executables[provider] else {
-                availability[provider] = .missing
+                availability[provider] = tools.app(for: provider) == nil ? .missing : .needsCLI
+                continue
+            }
+            guard tools.isOfficial(executable, for: provider) else {
+                availability[provider] = .unofficial
                 continue
             }
             guard let probe = statusCheck(provider, executable) else {
                 availability[provider] = .ready
                 continue
             }
-            if availability[provider] == nil || availability[provider] == .missing { availability[provider] = .checking }
+            if availability[provider] != .ready, availability[provider] != .signedOut { availability[provider] = .checking }
             probes[ObjectIdentifier(probe)] = probe
             pending.append((provider, probe))
         }
@@ -239,9 +247,14 @@ final class AgentTaskService {
     private func launch(_ index: Int) {
         let task = tasks[index], provider = task.provider
         func refuse(_ reason: String) { self.refuse(task.id, reason) }
+        if provider.opensApp { return refuse("\(provider.title) tasks are not run from here. Send this one from the Antigravity app.") }
         guard let executable = tools.executable(for: provider) else {
-            availability[provider] = .missing
+            availability[provider] = tools.app(for: provider) == nil ? .missing : .needsCLI
             return refuse("\(provider.title) is not installed. Choose its location in Settings.")
+        }
+        guard tools.isOfficial(executable, for: provider) else {
+            availability[provider] = .unofficial
+            return refuse("\(executable.lastPathComponent) is not the program published by the makers of \(provider.title), so it was not started.")
         }
         var isFolder: ObjCBool = false
         if let folder = task.folder {

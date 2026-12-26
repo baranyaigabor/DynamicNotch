@@ -17,7 +17,7 @@ extension AgentReply {
             self = switch provider {
             case .claude: Self.claude(output)
             case .codex: Self.codex(output)
-            case .antigravity: Self.antigravity(output)
+            case .antigravity: Self.fallback(.antigravity, output)
             case .t3code: Self.t3code(output)
             }
         }
@@ -54,14 +54,6 @@ extension AgentReply {
         if completed || (answer != nil && output.status == 0) { return success(.codex, answer) }
         if let lastError { return failure(.codex, lastError) }
         return fallback(.codex, output)
-    }
-
-    private static func antigravity(_ output: AgentRunOutput) -> AgentReply {
-        guard let result = records(output.stdout).last(where: { $0["event"] as? String == "result" })?["result"] as? Record else {
-            return fallback(.antigravity, output)
-        }
-        if result["status"] as? String == "SUCCESS" { return success(.antigravity, result["response"] as? String) }
-        return failure(.antigravity, result["error"] as? String ?? "The run ended with status \(result["status"] as? String ?? "unknown").")
     }
 
     private static func t3code(_ output: AgentRunOutput) -> AgentReply {

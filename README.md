@@ -96,7 +96,7 @@ The app itself uses the network only for **Lyrics**, off by default. When on, it
 
 ## Agents and your accounts
 
-DynamicNotch starts the official command line tools that are installed on your Mac, unmodified and with the sign-in they already have. It never reads, stores or forwards passwords, tokens or API keys. One task is one run: nothing is retried, and each tool runs one task at a time. No agent is preselected. Your plan or API key pays for the runs, and the terms of each provider apply.
+DynamicNotch starts the official command line tools that are installed on your Mac, unmodified and with the sign-in they already have. It never reads, stores or forwards passwords, tokens or API keys. One task is one run: nothing is retried, and each tool runs one task at a time. Each tool only shows up when its app or command line tool is installed, and a program that is not signed by its maker is never started. No agent is preselected. Your plan or API key pays for the runs, and the terms of each provider apply.
 
 A task sees either a folder or the internet, not both, so that a web page cannot talk an agent into sending your files away.
 
@@ -104,10 +104,12 @@ A task sees either a folder or the internet, not both, so that a web page cannot
 | :--- | :--- | :--- |
 | Claude Code | Web, no files | Reads the folder, edits only if allowed. No web, no commands |
 | Codex | Web search, no files | Reads the folder, edits only if allowed. Commands run in its sandbox without network |
-| Antigravity | Web, no files | Reads the folder, edits only if allowed. **Web search stays on** |
+| Antigravity | Opens in the Antigravity app with your text filled in. You press send there | Chosen in the app |
 | T3 Code | Needs a folder | **Follows its own permission settings** |
 
-The limits of Claude Code and Codex were tested offline with versions 2.1.358 and 0.179.0. Those of Antigravity come from its documentation. Claude Code also reaches folders you listed as additional directories in its settings, and Codex always gets your global `AGENTS.md`. Scheduled tasks run while DynamicNotch is open. One that was missed while the Mac slept is made up once.
+The limits of Claude Code and Codex were tested offline with versions 2.1.358 and 0.179.0. Claude Code also reaches folders you listed as additional directories in its settings, and Codex always gets your global `AGENTS.md`. Scheduled tasks run while DynamicNotch is open. One that was missed while the Mac slept is made up once.
+
+Nothing is ever run with your Google account: Antigravity tasks use the app's documented `antigravity://open` link. Use Automations in the Antigravity app for repeating ones. T3 Code uses the default model of the project you choose, with the account behind that model.
 
 ## Performance
 

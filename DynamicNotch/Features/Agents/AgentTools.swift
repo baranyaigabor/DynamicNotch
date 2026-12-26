@@ -6,8 +6,14 @@ struct AgentTools {
     let home: URL
     /// Off in tests, so that tools installed on this Mac are never found.
     let searchesSystem: Bool
+    private let findApp: (AgentProvider) -> URL?
+    private let checkOfficial: (AgentProvider, URL) -> Bool
 
-    init(defaults: UserDefaults = .standard, home: URL = FileManager.default.homeDirectoryForCurrentUser, searchesSystem: Bool = true) {
+    init(defaults: UserDefaults = .standard, home: URL = FileManager.default.homeDirectoryForCurrentUser, searchesSystem: Bool = true,
+         findApp: @escaping (AgentProvider) -> URL? = { $0.installedApp() },
+         checkOfficial: @escaping (AgentProvider, URL) -> Bool = { $0.isOfficial($1) }) {
+        self.findApp = findApp
+        self.checkOfficial = checkOfficial
         self.defaults = defaults
         self.home = home
         self.searchesSystem = searchesSystem
@@ -23,8 +29,14 @@ struct AgentTools {
         if let url { defaults.set(url.path, forKey: Self.key(provider)) } else { defaults.removeObject(forKey: Self.key(provider)) }
     }
 
+    func app(for provider: AgentProvider) -> URL? { findApp(provider) }
+    func isOfficial(_ executable: URL, for provider: AgentProvider) -> Bool { checkOfficial(provider, executable) }
+
     /// A chosen path is never replaced by another binary: when it is gone, the tool counts as missing.
     func executable(for provider: AgentProvider) -> URL? {
+        if provider.opensApp { return nil }
+        // Its command only starts the app, and stays behind when the app is removed.
+        if provider == .t3code, app(for: provider) == nil { return nil }
         if let chosen = customPath(for: provider) { return isRunnable(chosen) ? chosen : nil }
         var folders = [".local/bin"]
         switch provider {
@@ -37,10 +49,7 @@ struct AgentTools {
         if searchesSystem { directories += ["/opt/homebrew/bin", "/usr/local/bin"].map { URL(fileURLWithPath: $0) } }
         return directories.lazy
             .flatMap { directory in provider.executableNames.map { directory.appending(path: $0) } }
-            .first { url in
-                // The Antigravity editor installs a launcher of the same name, which would only open a window.
-                isRunnable(url) && !(provider == .antigravity && url.resolvingSymlinksInPath().path.contains(".app/"))
-            }
+            .first(where: isRunnable)
     }
 
     private func isRunnable(_ url: URL) -> Bool {

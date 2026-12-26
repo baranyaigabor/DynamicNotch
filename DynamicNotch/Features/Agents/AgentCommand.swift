@@ -1,10 +1,8 @@
 import Foundation
 
 extension AgentProvider {
-    /// Neither `AgentTask.mayEdit` nor the files-or-web rule can be promised. T3 Code applies its own permission
-    /// settings. Antigravity gets the strictest flags, but what its plan mode blocks is unproven and it documents
-    /// no way to switch its web search off.
-    var controlsPermissions: Bool { self == .t3code || self == .antigravity }
+    /// T3 Code applies its own permission settings, so neither `AgentTask.mayEdit` nor the files-or-web rule can be promised.
+    var controlsPermissions: Bool { self == .t3code }
     var requiresFolder: Bool { self == .t3code }
 
     /// Stopping the client does not stop a thread that T3 Code already started.
@@ -16,7 +14,7 @@ extension AgentProvider {
         switch self {
         case .claude: ["claude"]
         case .codex: ["codex"]
-        case .antigravity: ["agy", "antigravity"]
+        case .antigravity: []
         case .t3code: ["t3"]
         }
     }
@@ -25,7 +23,7 @@ extension AgentProvider {
         switch self {
         case .claude: "Run claude in Terminal and sign in with /login."
         case .codex: "Run codex login in Terminal."
-        case .antigravity: "Run agy login in Terminal."
+        case .antigravity: "Sign in in the Antigravity app."
         case .t3code: "Sign in to the provider in T3 Code."
         }
     }
@@ -57,14 +55,8 @@ struct AgentCommand: Equatable, Sendable {
         case .codex:
             arguments = codex.arguments(folder: folder, usesWeb: usesWeb, mayEdit: mayEdit)
         case .antigravity:
-            // Its `-p` takes the prompt as an argument. The stream format reads it from standard input instead.
-            arguments = ["--no-server", "--input-format", "stream-json", "--output-format", "stream-json",
-                         "--add-dir", folder.path, "--mode", edits ? "accept-edits" : "plan", "--sandbox",
-                         "--settings", Self.antigravitySettings(usesWeb: usesWeb, edits: edits)]
-            // Slash commands have to stay on for `--mode`, so a prompt must not start like one.
-            let text = prompt.drop(while: \.isWhitespace).hasPrefix("/") ? "Task: \(prompt)" : prompt
-            let message: [String: Any] = ["event": "user", "message": ["content": text]]
-            input = ((try? JSONSerialization.data(withJSONObject: message, options: .withoutEscapingSlashes)) ?? Data()) + Data("\n".utf8)
+            // Never started from here, see `AgentProvider.opensApp`.
+            (arguments, input) = ([], Data())
         case .t3code:
             arguments = ["thread", "start", folder.path, "-", "--wait", "--json"]
         }
@@ -74,15 +66,5 @@ struct AgentCommand: Equatable, Sendable {
     /// Restricted mode skips the user settings, where a sign-in can live, so they are handed back by path.
     static func claudeIsolation(settings: URL?) -> [String] {
         ["--restricted", "--safe-mode"] + (settings.map { ["--settings", $0.path] } ?? [])
-    }
-
-    /// From Antigravity's documentation, not proven here. Deny rules hold in every mode.
-    private static func antigravitySettings(usesWeb: Bool, edits: Bool) -> String {
-        let deny = ["command(*)", "mcp(*)"] + (usesWeb ? ["read_file(*)", "write_file(*)"] : ["read_url(*)", "execute_url(*)"])
-        let settings: [String: Any] = [
-            "toolPermission": edits ? "request-review" : "strict", "allowNonWorkspaceAccess": false, "permissions": ["deny": deny],
-        ]
-        let data = try? JSONSerialization.data(withJSONObject: settings, options: [.sortedKeys, .withoutEscapingSlashes])
-        return String(decoding: data ?? Data(), as: UTF8.self)
     }
 }

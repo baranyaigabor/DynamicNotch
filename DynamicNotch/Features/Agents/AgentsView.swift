@@ -41,6 +41,12 @@ struct AgentsView: View {
         return agentService.availability[provider] == .ready
     }
 
+    /// The task is sent from the tool's own app, so nothing else can be chosen here.
+    private var opensApp: Bool { draft.provider?.opensApp == true }
+    private var installed: [AgentProvider] {
+        AgentProvider.allCases.filter { agentService.availability[$0].map { $0 != .missing } ?? false }
+    }
+
     private var needsFolder: Bool {
         draft.provider == .t3code || draft.mayEdit
     }
@@ -59,6 +65,7 @@ struct AgentsView: View {
 
     private var canSend: Bool {
         guard !trimmedPrompt.isEmpty, isSelectedProviderReady else { return false }
+        if opensApp { return true }
         if needsFolder, draft.folder == nil { return false }
         return !isPast && !isFolderTooBroad
     }
@@ -114,7 +121,7 @@ struct AgentsView: View {
         VStack(alignment: .leading, spacing: 5) {
             promptBar
             providerGrid
-            optionsRow
+            if !opensApp { optionsRow }
             statusHint
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -138,7 +145,7 @@ struct AgentsView: View {
                 .accessibilityLabel("Task prompt")
 
             Button(action: send) {
-                Image(systemName: "arrow.up")
+                Image(systemName: opensApp ? "arrow.up.forward.app" : "arrow.up")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(canSend ? .black : .secondary)
                     .frame(width: 24, height: 24)
@@ -162,7 +169,7 @@ struct AgentsView: View {
     private var providerGrid: some View {
         let columns = [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)]
         return LazyVGrid(columns: columns, spacing: 5) {
-            ForEach(AgentProvider.allCases) { provider in
+            ForEach(installed) { provider in
                 providerChip(provider)
             }
         }
@@ -355,17 +362,18 @@ struct AgentsView: View {
     /// Fixed height so switching providers or toggling edit mode never causes layout jumps.
     private var statusHint: some View {
         Group {
-            if isFolderTooBroad {
+            if installed.isEmpty, !agentService.availability.isEmpty {
+                Text("Install Claude Code, Codex, Antigravity or T3 Code first").foregroundStyle(.secondary)
+            } else if opensApp {
+                Label("Opens in Antigravity. You press send there", systemImage: "arrow.up.forward.app")
+                    .foregroundStyle(.secondary)
+                    .help("For repeating tasks use Automations in the Antigravity app.")
+            } else if isFolderTooBroad {
                 Label("Too much access. Choose a folder inside your home", systemImage: "folder.badge.questionmark").foregroundStyle(.orange)
             } else if isPast {
                 Label("That time has passed, choose a new one", systemImage: "clock.badge.exclamationmark").foregroundStyle(.orange)
             } else if draft.provider == .t3code, draft.folder == nil {
                 Label("T3 Code needs a project folder", systemImage: "folder").foregroundStyle(.orange)
-            } else if draft.provider == .antigravity {
-                Label(draft.folder.map { "Asked to only \(draft.mayEdit ? "edit" : "read") \($0.lastPathComponent). Web stays on" } ?? "Asked to use the web, not your files",
-                      systemImage: draft.folder == nil ? "globe" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(draft.folder == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(MicMuteStyle.warning))
-                    .help("Antigravity applies these limits itself. DynamicNotch cannot check them.")
             } else if let provider = draft.provider, provider.controlsPermissions {
                 Label("Own permissions: may edit files, run commands", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(MicMuteStyle.warning)
@@ -420,6 +428,10 @@ struct AgentsView: View {
     private func send() {
         guard canSend, let provider = draft.provider else { return }
         Haptics.tap(services.settings)
+        if provider.opensApp {
+            if AntigravityLink.open(prompt: trimmedPrompt) { draft.resetAfterSend() } else { Task { await agentService.refreshAvailability() } }
+            return
+        }
         let task = AgentTask(
             prompt: trimmedPrompt,
             provider: provider,
@@ -518,6 +530,8 @@ extension AgentAvailability {
         case .checking: "…"
         case .ready: "Ready"
         case .missing: "Missing"
+        case .needsCLI: "Needs its CLI"
+        case .unofficial: "Not the official tool"
         case .signedOut: "Signed out"
         }
     }
@@ -527,6 +541,8 @@ extension AgentAvailability {
         case .checking: "Checking availability"
         case .ready: "Available"
         case .missing: "Not installed"
+        case .needsCLI: "The command line tool is not installed"
+        case .unofficial: "Not the official program"
         case .signedOut: "Signed out"
         }
     }

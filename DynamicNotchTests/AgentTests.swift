@@ -77,7 +77,7 @@ struct AgentCommandTests {
         arguments.firstIndex(of: flag).map { arguments[$0 + 1] }
     }
 
-    @Test(arguments: AgentProvider.allCases, [false, true]) func thePromptOnlyTravelsThroughStandardInput(provider: AgentProvider, mayEdit: Bool) {
+    @Test(arguments: AgentProvider.allCases.filter { !$0.opensApp }, [false, true]) func thePromptOnlyTravelsThroughStandardInput(provider: AgentProvider, mayEdit: Bool) {
         let command = command(provider, mayEdit: mayEdit)
         #expect(!command.arguments.contains { $0.contains("dangerously") || $0.contains("bypass") || $0 == "danger-full-access" })
         #expect(String(decoding: command.input, as: UTF8.self).contains(hostile))
@@ -203,29 +203,13 @@ struct AgentCommandTests {
         #expect(CodexSandbox().profile != CodexSandbox().profile)
     }
 
-    @Test(arguments: [false, true], [false, true]) func antigravityDeniesWhatTheTaskMustNotReach(web: Bool, mayEdit: Bool) throws {
-        let arguments = command(.antigravity, mayEdit: mayEdit, web: web).arguments
-        let edits = mayEdit && !web
-        #expect(value(after: "--mode", in: arguments) == (edits ? "accept-edits" : "plan"))
-        #expect(arguments.contains("--sandbox") && arguments.contains("--no-server"))
-        // With slash commands off, the CLI silently ignores --mode.
-        #expect(!arguments.contains("--disable-slash-commands"))
-        let json = try #require(value(after: "--settings", in: arguments))
-        let settings = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
-        #expect(settings["toolPermission"] as? String == (edits ? "request-review" : "strict"))
-        #expect(settings["allowNonWorkspaceAccess"] as? Bool == false)
-        let deny = Set((settings["permissions"] as? [String: Any])?["deny"] as? [String] ?? [])
-        #expect(deny == Set(["command(*)", "mcp(*)"] + (web ? ["read_file(*)", "write_file(*)"] : ["read_url(*)", "execute_url(*)"])))
-    }
-
-    @Test func antigravityInputIsOneJSONLine() throws {
-        for (prompt, expected) in [("say \"hi\"\nplease", "say \"hi\"\nplease"), ("/logout", "Task: /logout")] {
-            let input = command(.antigravity, mayEdit: false, prompt: prompt).input
-            #expect(input.last == 0x0A && input.dropLast().firstIndex(of: 0x0A) == nil)
-            let json = try #require(JSONSerialization.jsonObject(with: input) as? [String: Any])
-            #expect(json["event"] as? String == "user")
-            #expect((json["message"] as? [String: Any])?["content"] as? String == expected)
-        }
+    @Test func antigravityIsOnlyEverOpenedNeverRun() throws {
+        #expect(AgentProvider.allCases.filter(\.opensApp) == [.antigravity])
+        #expect(command(.antigravity, mayEdit: true, web: true).arguments.isEmpty && AgentProvider.antigravity.executableNames.isEmpty)
+        let prompt = "1+1 & \"két\" sor\n#cím?x=%20"
+        let url = try #require(AntigravityLink.url(prompt: prompt))
+        #expect(url.absoluteString.hasPrefix("antigravity://open?prompt=1%2B1%20%26%20"))
+        #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems == [URLQueryItem(name: "prompt", value: prompt)])
     }
 
     @Test func t3CodeStartsAThreadInTheProject() {
@@ -234,7 +218,7 @@ struct AgentCommandTests {
     }
 
     @Test func aTaskSeesFilesOrTheWebUnlessItsToolDecidesForItself() {
-        #expect(AgentProvider.allCases.filter(\.controlsPermissions) == [.antigravity, .t3code])
+        #expect(AgentProvider.allCases.filter(\.controlsPermissions) == [.t3code])
         for provider in AgentProvider.allCases {
             #expect(AgentTask(prompt: "p", provider: provider).usesWeb)
             #expect(AgentTask(prompt: "p", provider: provider, folder: folder).usesWeb == provider.controlsPermissions)
@@ -309,17 +293,6 @@ struct AgentReplyTests {
         #expect(status.signedOut)
     }
 
-    @Test func readsAntigravityStreams() {
-        let done = #"""
-        {"event":"init","init":{}}
-        warning: something
-        {"event":"result","result":{"status":"SUCCESS","response":"ok\n"}}
-        """#
-        #expect(reply(.antigravity, done) == AgentReply(text: "ok"))
-        let failed = reply(.antigravity, #"{"event":"result","result":{"status":"ERROR","response":"","error":"RESOURCE_EXHAUSTED: quota"}}"#, status: 1)
-        #expect(failed.failed && failed.text.contains("usage limit"))
-    }
-
     @Test func readsT3CodeThreads() {
         #expect(reply(.t3code, #"{"threadId":"t","status":"completed","reply":"Done.","error":null}"#) == AgentReply(text: "Done."))
         let waiting = reply(.t3code, #"{"threadId":"t","status":"waiting","reply":null,"error":null}"#, status: 2)
@@ -340,7 +313,9 @@ private struct Fixture {
     let root: URL
     let suite = "AgentTests-\(UUID().uuidString)"
     let defaults: UserDefaults
-    var tools: AgentTools { AgentTools(defaults: defaults, home: root.appending(path: "home"), searchesSystem: false) }
+    var tools: AgentTools { AgentTools(defaults: defaults, home: root.appending(path: "home"), searchesSystem: false,
+                                         findApp: { _ in URL(fileURLWithPath: "/Applications/Some.app") },
+                                         checkOfficial: { !FileManager.default.fileExists(atPath: $1.path + ".foreign") || $0 == .t3code }) }
     var scratch: URL { root.appending(path: "scratch") }
     var store: AgentStore { AgentStore(url: root.appending(path: "data/tasks.json")) }
 
@@ -436,14 +411,26 @@ struct AgentToolTests {
         #expect(fixture.tools.executable(for: .claude)?.path == standard.path)
     }
 
-    @Test func theAntigravityEditorLauncherIsNotTheCommandLineTool() throws {
+    @Test func aToolWithoutItsAppOrCommandIsNotOffered() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
-        let launcher = try fixture.executable("Antigravity.app/Contents/Resources/app/bin/agy", "#!/bin/sh\n")
-        let link = fixture.root.appending(path: "home/.local/bin/agy")
-        try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: launcher)
-        #expect(fixture.tools.executable(for: .antigravity) == nil)
+        try fixture.executable("home/.t3/bin/t3", "#!/bin/sh\n")
+        var apps: Set<AgentProvider> = []
+        let tools = AgentTools(defaults: fixture.defaults, home: fixture.root.appending(path: "home"), searchesSystem: false,
+                               findApp: { apps.contains($0) ? URL(fileURLWithPath: "/Applications/Some.app") : nil }, checkOfficial: { _, _ in true })
+        // Left over from a removed app.
+        #expect(tools.executable(for: .t3code) == nil)
+        apps = [.t3code, .antigravity]
+        #expect(tools.executable(for: .t3code) != nil && tools.executable(for: .antigravity) == nil)
+    }
+
+    @Test func aProgramSignedBySomebodyElseIsNotOfficial() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let wrapper = try fixture.executable("claude", "#!/bin/sh\n")
+        for provider in AgentProvider.allCases where provider != .t3code {
+            #expect(!provider.isOfficial(wrapper) && !provider.isOfficial(URL(fileURLWithPath: "/bin/ls")))
+        }
     }
 }
 
@@ -609,6 +596,22 @@ struct AgentTaskServiceTests {
         }
     }
 
+    @Test func neverStartsAntigravityOrAForeignProgram() async throws {
+        try await withService { service, fixture in
+            let google = task("hi", .antigravity)
+            service.add(google)
+            #expect(find(service, google).status == .failed && find(service, google).result?.contains("not run from here") == true)
+            let fake = try #require(fixture.tools.executable(for: .claude))
+            try Data().write(to: URL(fileURLWithPath: fake.path + ".foreign"))
+            let foreign = task("hi", .claude)
+            service.add(foreign)
+            #expect(find(service, foreign).status == .failed && service.availability[.claude] == .unofficial)
+            await service.refreshAvailability()
+            #expect(service.availability[.claude] == .unofficial && service.availability[.antigravity] == .ready)
+            #expect(fixture.runs.isEmpty)
+        }
+    }
+
     @Test func worksInTheChosenFolderAndKeepsIt() async throws {
         try await withService { service, fixture in
             let folder = fixture.root.appending(path: "project")
@@ -627,7 +630,7 @@ struct AgentTaskServiceTests {
             FileManager.default.createFile(atPath: fixture.root.appending(path: "signed-out").path, contents: nil)
             fixture.tools.setCustomPath(fixture.root.appending(path: "nothing"), for: .t3code)
             await service.refreshAvailability()
-            #expect(service.availability == [.claude: .signedOut, .codex: .signedOut, .antigravity: .ready, .t3code: .missing])
+            #expect(service.availability == [.claude: .signedOut, .codex: .signedOut, .antigravity: .ready, .t3code: .needsCLI])
         }
     }
 
@@ -937,10 +940,10 @@ struct AgentTaskServiceTests {
         }
     }
 
-    @Test func cancellingARepeatingAntigravityTaskKeepsItsLastAnswer() async throws {
+    @Test func cancellingARepeatingTaskKeepsItsLastAnswer() async throws {
         let fixture = try Fixture()
         try fixture.installFake()
-        var daily = task("sleep", .antigravity, schedule: .daily(hour: 8, minute: 0))
+        var daily = task("sleep", .codex, schedule: .daily(hour: 8, minute: 0))
         daily.result = "earlier answer"
         fixture.store.save([daily])
         let service = fixture.service()
