@@ -23,14 +23,13 @@ final class CampoDockingService {
     private var observers: [pid_t: AccessibilityObserver] = [:]
     private var workspaceTokens: [NSObjectProtocol] = []
     private var inputToken: Any?
-    private var recheck: Task<Void, Never>?
+    private var watch: Task<Void, Never>?
     private var dock: Dock?
     private var dockedPID: pid_t?
-    private var phase = Phase.closed
+    private var fade = PanelFade()
+    /// Siri draws inside its display wide canvas right now.
+    private var isCanvas = false
     private var slide: Task<Void, Never>?
-    /// Where the docked panel is, in screen coordinates with the origin at the top left.
-    private var panelFrame = CGRect.zero
-    private var dismissedAt = Date.distantPast
 
     func start() {
         guard workspaceTokens.isEmpty, AXIsProcessTrusted() else { return }
@@ -47,9 +46,9 @@ final class CampoDockingService {
         workspaceTokens.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         workspaceTokens = []
         observers = [:]
-        recheck?.cancel()
+        watch?.cancel()
         slide?.cancel()
-        phase = .closed
+        fade = PanelFade()
         update(nil, pid: nil)
     }
 
@@ -68,14 +67,23 @@ final class CampoDockingService {
         }
     }
 
-    /// Once now, once after the panel's own animation. The panel is ordered out
-    /// instead of destroyed, so its visibility is only final a moment later.
+    /// Now, then once per frame while the panel comes, goes or changes its size. Closing by
+    /// shortcut sends no event of its own, only the window fades out. Ends with the animation.
     private func evaluateSoon(_ pid: pid_t, _ showsAura: Bool) {
         evaluate(pid, showsAura)
-        recheck?.cancel()
-        recheck = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
-            if !Task.isCancelled { self?.evaluate(pid, showsAura) }
+        watch?.cancel()
+        watch = Task { [weak self] in
+            let started = ContinuousClock.now
+            var last = Self.opacity(of: pid)
+            while let self, ContinuousClock.now - started < .milliseconds(300) || (self.isCanvas && last != nil) {
+                try? await Task.sleep(for: .milliseconds(16))
+                guard !Task.isCancelled else { return }
+                let opacity = Self.opacity(of: pid), wasFading = self.fade.isFading
+                if let opacity { self.fade.add(opacity) }
+                if (opacity == nil) != (last == nil) || self.fade.isFading != wasFading { self.evaluate(pid, showsAura) }
+                last = opacity
+            }
+            self?.evaluate(pid, showsAura)
         }
     }
 
@@ -84,27 +92,22 @@ final class CampoDockingService {
         // Accessibility reports a resize before the window list does, so geometry comes
         // from there. Only visibility needs the window list: a hidden panel stays alive.
         // Displays without a notch are left alone: Siri stays where macOS or the user put it.
-        guard let window = Self.floatingWindow(of: observer.application), Self.isVisible(pid), let frame = window.frame,
+        guard let opacity = Self.opacity(of: pid), let window = Self.floatingWindow(of: observer.application), let frame = window.frame,
               let display = Self.display(containing: frame), let surfaceBottom = surfaceBottom?(display.id) else {
             slide?.cancel()
-            phase = .closed
+            fade = PanelFade()
+            isCanvas = false
             if dockedPID == pid { update(nil, pid: nil) }
             return
         }
-        let isCanvas = Self.isCanvas(frame, display: display.bounds)
-        phase = Self.nextPhase(phase, isCanvas: isCanvas, isDismissed: Date.now.timeIntervalSince(dismissedAt) < 1)
-        if isCanvas { slide?.cancel() }
-        switch phase {
-        case .closed, .closing:
-            update(nil, pid: nil)
-        case .opening, .resizing:
-            update(Dock(displayID: display.id, showsAura: showsAura), pid: pid)
-        case .open:
-            update(Dock(displayID: display.id, showsAura: showsAura), pid: pid)
-            let target = Self.dockedOrigin(panel: frame.size, display: display.bounds, surfaceBottom: surfaceBottom)
-            panelFrame = CGRect(origin: target, size: frame.size)
-            if hypot(frame.minX - target.x, frame.minY - target.y) > 1 { move(window, from: frame, to: target) }
-        }
+        isCanvas = Self.isCanvas(frame, display: display.bounds)
+        fade.add(opacity)
+        update(fade.isFading ? nil : Dock(displayID: display.id, showsAura: showsAura), pid: pid)
+        // Siri animates inside a transparent window as wide as the display: while it opens,
+        // whenever the panel changes its size, and while it closes. That one never moves.
+        guard !isCanvas, !fade.isFading else { slide?.cancel(); return }
+        let target = Self.dockedOrigin(panel: frame.size, display: display.bounds, surfaceBottom: surfaceBottom)
+        if hypot(frame.minX - target.x, frame.minY - target.y) > 1 { move(window, from: frame, to: target) }
     }
 
     /// A short slide instead of a jump. It ends at once when Siri changes its window meanwhile:
@@ -131,20 +134,6 @@ final class CampoDockingService {
         return CGPoint(x: (start.x + (target.x - start.x) * eased).rounded(), y: (start.y + (target.y - start.y) * eased).rounded())
     }
 
-    enum Phase { case closed, opening, open, resizing, closing }
-
-    /// Siri animates inside a transparent window as wide as the display: while it opens,
-    /// whenever the panel changes its size, and while it closes. Only the user's own
-    /// Escape or click elsewhere tells the last two apart.
-    nonisolated static func nextPhase(_ phase: Phase, isCanvas: Bool, isDismissed: Bool) -> Phase {
-        guard isCanvas else { return .open }
-        if phase == .closing || isDismissed { return .closing }
-        switch phase {
-        case .closed, .opening: return .opening
-        default: return .resizing
-        }
-    }
-
     nonisolated static func isCanvas(_ frame: CGRect, display: CGRect) -> Bool { frame.width > display.width * 0.8 }
 
     private static func display(containing frame: CGRect) -> (id: CGDirectDisplayID, bounds: CGRect)? {
@@ -160,9 +149,11 @@ final class CampoDockingService {
         application.elements(kAXWindowsAttribute).first { $0.string(kAXSubroleAttribute) != kAXStandardWindowSubrole }
     }
 
-    private static func isVisible(_ pid: pid_t) -> Bool {
+    /// Nil while the process shows no panel.
+    private static func opacity(of pid: pid_t) -> Double? {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        return windows.contains { $0[kCGWindowOwnerPID as String] as? pid_t == pid && ($0[kCGWindowLayer as String] as? Int ?? 0) > 0 }
+        let panel = windows.first { $0[kCGWindowOwnerPID as String] as? pid_t == pid && ($0[kCGWindowLayer as String] as? Int ?? 0) > 0 }
+        return panel.map { $0[kCGWindowAlpha as String] as? Double ?? 1 }
     }
 
     private func update(_ new: Dock?, pid: pid_t?) {
@@ -173,18 +164,12 @@ final class CampoDockingService {
         onChange?(new)
     }
 
-    /// Escape or a click elsewhere dismisses the panel without a reliable AX event.
+    /// Escape or a click elsewhere can dismiss the panel without a reliable AX event.
     /// The monitor exists only while something is docked.
     private func watchInput() {
         guard inputToken == nil else { return }
-        // The shortcut that opened the panel does not count.
-        dismissedAt = .distantPast
         inputToken = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
             guard let self, let pid = self.dockedPID, event.type == .leftMouseDown || [53, 36, 49].contains(event.keyCode) else { return }
-            let point = event.cgEvent?.location ?? .zero
-            if event.type == .leftMouseDown ? !self.panelFrame.contains(point) : event.keyCode == 53 || (event.keyCode == 49 && !event.modifierFlags.isDisjoint(with: [.command, .option, .control])) {
-                self.dismissedAt = .now
-            }
             self.evaluateSoon(pid, self.dock?.showsAura ?? true)
         }
     }
@@ -192,5 +177,21 @@ final class CampoDockingService {
     private func stopWatchingInput() {
         if let inputToken { NSEvent.removeMonitor(inputToken) }
         inputToken = nil
+    }
+}
+
+/// Tells from the opacity of the panel whether it is on its way out. Resizing keeps it opaque,
+/// so clearing the text with Escape does not count as closing.
+struct PanelFade {
+    private static let tolerance = 0.05
+    private(set) var isFading = false
+    /// Highest value while the panel is shown, lowest while it fades.
+    private var extreme = 0.0
+
+    mutating func add(_ opacity: Double) {
+        extreme = isFading ? min(extreme, opacity) : max(extreme, opacity)
+        guard abs(opacity - extreme) > Self.tolerance else { return }
+        isFading.toggle()
+        extreme = opacity
     }
 }
