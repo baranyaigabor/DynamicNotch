@@ -82,6 +82,8 @@ final class NotchStateMachine {
     var tabs = NotchTab.allCases { didSet { if let tab = expandedTab, !tabs.contains(tab) { expand(.home) } } }
     /// A panel in the Agents tab turns by sideways swipes itself, so they must not switch tabs.
     var ownsSwipes = false
+    /// The shelf holds more files than fit, so sideways swipes on them must not switch tabs.
+    var turnsFiles = false
     /// What the right half of Home shows. Every opening starts with the lyrics and activities, or with a ringing timer.
     var panel = HomePanel.main
 

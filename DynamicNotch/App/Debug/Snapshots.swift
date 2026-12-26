@@ -12,6 +12,7 @@ enum Snapshots {
         if only == nil { settings(to: folder); wheel(to: folder) }
         if only == nil || only == "timer" { timerWheels(to: folder) }
         if only == nil || only == "swipe" { scheduleWheel() }
+        if only == nil || only == "shelf-pages" { shelfPages(to: folder) }
         if only == nil || only == "mute-motion" { muteMotion(to: folder) }
         if only == nil || only == "lyrics-motion" { lyricsMotion(to: folder) }
         if only == nil || only == "home-motion" { homeMotion(to: folder) }
@@ -310,6 +311,104 @@ enum Snapshots {
         jump(1); print("SCHEDULE 1 more:", state())
         jump(12); print("SCHEDULE 12 more:", state())
         window.orderOut(nil)
+    }
+
+    /// Goes through nine files by scrolling and by the arrows, adds one and changes the order.
+    static func shelfPages(to folder: URL) {
+        let services = AppServices.preview(), machine = NotchStateMachine(geometry: NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), restingSize: CGSize(width: 185, height: 32)))
+        let files = FileManager.default.temporaryDirectory.appending(path: "shelf-pages-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: files) }
+        func file(_ index: Int) -> URL {
+            let url = files.appending(path: "File \(index).txt")
+            try? Data("File \(index)".utf8).write(to: url)
+            return url
+        }
+        services.shelf.add((1...4).map(file))
+        machine.expand(.shelf)
+        let host = NSHostingView(rootView: NotchRootView(machine: machine).environment(services).background(.gray))
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 760, height: 250), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        func find(_ view: NSView) -> NSScrollView? { (view as? NSScrollView) ?? view.subviews.lazy.compactMap(find).first }
+        func report(_ name: String) {
+            RunLoop.main.run(until: .now + 0.8)
+            let scroll = find(host), clip = scroll?.contentView.bounds ?? .zero
+            print("SHELF \(name): files \(services.shelf.items.count), turns \(machine.turnsFiles), taps \(Haptics.detents), first \(((clip.minX / ((clip.width + 6) / 4)) * 100).rounded() / 100)")
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "shelf-pages-\(name).png"))
+        }
+        func click(_ side: CGFloat) {
+            guard let scroll = find(host) else { return }
+            let frame = scroll.convert(scroll.bounds, to: nil)
+            let point = CGPoint(x: side < 0 ? frame.minX - 11 : frame.maxX + 11, y: frame.midY)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(event) }
+            }
+        }
+        report("1-four")
+        services.shelf.add([file(5)]); report("2-fifth-added")
+        services.shelf.add((6...9).map(file)); report("3-nine")
+        click(-1); report("4-page-back")
+        click(-1); report("5-start")
+        click(-1); report("6-start-again")
+        click(1); report("7-page-on")
+        services.settings.shelfOrder = .newestFirst; report("8-newest-first")
+        click(1); report("9-page-on")
+        services.shelf.add([file(10)]); report("10-tenth-added")
+        window.orderOut(nil)
+        shelfSwipes(services)
+        services.shelf.items.dropFirst(3).forEach(services.shelf.remove); report("11-three-left")
+    }
+
+    /// Trackpad swipes as the window gets them, sent only to a notch that cannot be seen. Off the displays nothing scrolls.
+    private static func shelfSwipes(_ services: AppServices) {
+        let geometry = NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: -400, width: 1512, height: 982), restingSize: CGSize(width: 185, height: 32))
+        let known = Set(NSApp.windows.map(ObjectIdentifier.init))
+        let controller = NotchWindowController(displayID: 0, geometry: geometry, services: services), machine = controller.machine
+        guard let window = NSApp.windows.first(where: { !known.contains(ObjectIdentifier($0)) && $0 is NotchPanel }) else { return print("SWIPE no window") }
+        window.alphaValue = 0.01
+        func find(_ view: NSView) -> NSScrollView? { (view as? NSScrollView) ?? view.subviews.lazy.compactMap(find).first }
+        func send(_ point: CGPoint, _ dx: Int32, _ dy: Int32, _ phase: Int64) {
+            guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0) else { return }
+            event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+            // Without a window the location counts from the bottom of the main display.
+            event.location = CGPoint(x: point.x, y: CGDisplayBounds(CGMainDisplayID()).height - point.y)
+            if let event = NSEvent(cgEvent: event) { phase == 0 ? window.sendEvent(event) : NSApp.postEvent(event, atStart: false) }
+            RunLoop.main.run(until: .now + (phase == 0 ? 0.04 : 0.012))
+        }
+        func swipe(_ name: String, from place: CGPoint, _ dx: Int32, _ dy: Int32, isWheel: Bool = false) {
+            let surface = geometry.surfaceFrame(for: .expanded(tab: .shelf))
+            let point = window.convertPoint(fromScreen: CGPoint(x: surface.minX + place.x, y: surface.minY + place.y)), felt = Haptics.detents
+            // macOS ignores made-up swipes in scroll views, so the files are turned by events without phases.
+            send(point, dx, dy, isWheel ? 0 : 1)
+            for _ in 0..<14 { send(point, dx, dy, isWheel ? 0 : 2) }
+            if !isWheel { send(point, 0, 0, 4) }
+            // The scroll view fetches the rest of a swipe from the queue by itself.
+            while let event = NSApp.nextEvent(matching: .scrollWheel, until: .now + 0.05, inMode: .default, dequeue: true) { window.sendEvent(event) }
+            RunLoop.main.run(until: .now + 0.8)
+            let clip = window.contentView.flatMap(find)?.contentView.bounds ?? .zero
+            print("SWIPE \(name): \(machine.state), first \(((clip.minX / ((clip.width + 6) / 4)) * 100).rounded() / 100), taps \(Haptics.detents - felt)")
+        }
+        let files = CGPoint(x: 450, y: 110), airDrop = CGPoint(x: 90, y: 80), buttons = CGPoint(x: 400, y: 30)
+        func open() { machine.expand(.shelf); window.ignoresMouseEvents = true; RunLoop.main.run(until: .now + 0.8) }
+        machine.expand(.shelf); window.ignoresMouseEvents = true
+        for _ in 0..<14 { RunLoop.main.run(until: .now + 0.15); print("DBG x", window.contentView.flatMap(find)?.contentView.bounds ?? .zero) }
+        swipe("files left", from: files, -20, 0, isWheel: true)
+        swipe("files right", from: files, 14, 0, isWheel: true)
+        swipe("files far left", from: files, -60, 0, isWheel: true)
+        swipe("files past the end", from: files, -20, 0, isWheel: true)
+        swipe("AirDrop right", from: airDrop, -12, 0); open()
+        swipe("buttons right", from: buttons, -12, 0); open()
+        swipe("files up", from: files, 0, 12); open()
+        services.shelf.items.dropFirst(4).forEach(services.shelf.remove)
+        RunLoop.main.run(until: .now + 0.5)
+        swipe("four files right", from: files, -12, 0)
+        controller.close()
     }
 
     /// Turns the real scroll views of the timer picker, then starts what they show.

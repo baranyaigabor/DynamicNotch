@@ -101,11 +101,18 @@ enum ShelfZone {
     case airDrop, shelf
 
     static let padding: CGFloat = 16, spacing: CGFloat = 12, airDropWidth: CGFloat = 150
+    static let bottomPadding: CGFloat = 14, buttonsHeight: CGFloat = 34
 
     /// The row of tabs belongs to the shelf: nothing is sent by letting go a little too high.
     init(at point: CGPoint, in surface: CGRect) {
         let isLeft = point.x < surface.minX + Self.padding + Self.airDropWidth + Self.spacing / 2
         self = isLeft && point.y < surface.minY + NotchGeometry.contentHeight ? .airDrop : .shelf
+    }
+
+    /// Between the row of tabs and the row of buttons.
+    static func isOverFiles(_ point: CGPoint, in surface: CGRect) -> Bool {
+        let content = surface.minY + bottomPadding + buttonsHeight..<surface.minY + NotchGeometry.contentHeight
+        return content.contains(point.y) && ShelfZone(at: point, in: surface) == .shelf
     }
 }
 

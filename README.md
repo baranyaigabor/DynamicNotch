@@ -28,7 +28,7 @@
 | 🤖 **Agents** | Hand a small task to your own Claude Code or Codex, now or on a schedule, and read the answer in the notch. Or open it in Antigravity or T3 Code |
 | ✅ **Reminders** | Overdue and today's reminders. Tick them off, or add one by typing "dentist tomorrow at 9", in English or Hungarian |
 | 🎙 **Mute everywhere** | One click during a call mutes every microphone, until the call ends or you unmute. Names a microphone macOS cannot mute |
-| 📥 **Shelf** | Opens when you drag a file to the notch. Keep references, preview with Quick Look, drag them out again |
+| 📥 **Shelf** | Opens when you drag a file to the notch. Keep references, preview with Quick Look, drag them out again. Swipe through them when there are many |
 | 📡 **AirDrop** | Drop files on the zone to open the native AirDrop sheet |
 | ⏱ **Timer** | Presets and scroll wheels for any length, like on the Apple Watch. Rings with a bell and a buzz on your trackpad, for up to a minute |
 | 🟢 **Live Activities** | Timer, downloads, meeting countdown, agents and screen recording, in the closed notch and on Home. Camera and microphone are a colored dot |
@@ -77,8 +77,9 @@ The project signs ad hoc, so no developer account is needed. macOS then forgets 
 | Swipe left / right with two fingers | Switch between the tabs |
 | Swipe down / up | Open / close. Lists and lyrics scroll instead of closing |
 | Swipe over the days in Calendar | Go through the days, without a limit. The arrows jump a week |
+| Swipe over the files on the Shelf | Go through them once there are more than four. The arrows turn a whole page |
 | Scroll or click the lyrics | Look around, they follow the song again after three seconds. A click jumps to that line |
-| Trackpad tap | Felt when the pointer enters the notch, on swipes, over a drop zone and when changing days. Can be turned off |
+| Trackpad tap | Felt when the pointer enters the notch, on swipes, over a drop zone and when changing days or going through files. Can be turned off |
 | Click a shelf file, or press Space on it | Quick Look |
 
 ## Permissions

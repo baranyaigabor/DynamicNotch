@@ -132,4 +132,13 @@ import Testing
         #expect(ShelfZone(at: CGPoint(x: 900, y: 960), in: surface) == .shelf)
         #expect(ShelfZone(at: CGPoint(x: 560, y: 1110), in: surface) == .shelf)
     }
+
+    @Test func filesTurnOnlyWhereTheyAre() {
+        let surface = CGRect(x: 500, y: 900, width: 680, height: 217)
+        #expect(ShelfZone.isOverFiles(CGPoint(x: 900, y: 1000), in: surface))
+        // AirDrop, the buttons below the files and the tabs above them.
+        #expect(!ShelfZone.isOverFiles(CGPoint(x: 560, y: 1000), in: surface))
+        #expect(!ShelfZone.isOverFiles(CGPoint(x: 900, y: 930), in: surface))
+        #expect(!ShelfZone.isOverFiles(CGPoint(x: 900, y: 1100), in: surface))
+    }
 }
