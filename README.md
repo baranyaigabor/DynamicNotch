@@ -34,7 +34,7 @@
 | 🟢 **Live Activities** | Timer, downloads, meeting countdown, agents and screen recording, in the closed notch and on Home. Camera and microphone are a colored dot |
 | 🔊 **System feedback** | Volume and brightness in place of the macOS display, charging and Bluetooth devices |
 | ✨ **Siri and Spotlight** | Docks the system panel below the notch, with a colored aura for Siri |
-| 🖥 **Every display** | Measures the real notch, or uses your Mac model's size on external monitors. Can also float as an island |
+| 🖥 **Every display** | Measures the real notch, or uses your Mac model's size on external monitors. Can also float as an island. Slips away for Mission Control and comes back once the windows are in place |
 
 <div align="center">
 <img src="assets/screenshots/notch-shelf.png" width="49%" alt="Shelf"> <img src="assets/screenshots/island-home.png" width="49%" alt="Floating island">
@@ -128,7 +128,7 @@ Measured over 25 seconds on an Apple M5 Pro with three displays and macOS 27.2.1
 
 ## Known limits
 
-- Playback data, brightness, screen recording detection and headphone battery rely on private macOS interfaces. If one changes, that feature turns itself off.
+- Playback data, brightness, screen recording detection, Mission Control and headphone battery rely on private macOS interfaces. If one changes, that feature turns itself off.
 - Mirroring menu bar Live Activities is experimental and off by default.
 - macOS accepts media commands for one player at a time. If another app is the one playing, its play button brings that app to the front instead. Music and Spotify are always controlled directly.
 - Notch sizes for Macs with a closed lid come from published measurements. The 15-inch Air has none yet and uses the default.
