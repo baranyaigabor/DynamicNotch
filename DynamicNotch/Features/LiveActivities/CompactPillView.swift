@@ -41,7 +41,7 @@ private struct ActivityLeading: View {
         case .recording: Image(systemName: "record.circle.fill").foregroundStyle(.red).accessibilityLabel("Screen is being recorded")
         case .camera: Image(systemName: "video.fill").foregroundStyle(.green).accessibilityLabel("Camera in use")
         case .microphone: Image(systemName: "mic.fill").foregroundStyle(.orange).accessibilityLabel("Microphone in use")
-        case .timer: Image(systemName: activity.isPaused ? "pause.fill" : "timer").foregroundStyle(.orange).accessibilityLabel("Timer")
+        case .timer: Image(systemName: activity.isRinging ? "bell.fill" : activity.isPaused ? "pause.fill" : "timer").foregroundStyle(.orange).accessibilityLabel("Timer")
         case .download: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue).accessibilityLabel("Downloading \(activity.title)")
         case .meeting: Label(activity.title, systemImage: "video.fill").foregroundStyle(.green).lineLimit(1).padding(.horizontal, 8)
         case .bridged: Label(activity.title, systemImage: "iphone").lineLimit(1).padding(.horizontal, 8)
@@ -62,7 +62,9 @@ private struct ActivityTrailing: View {
         case .recording, .camera, .microphone:
             if let start = activity.startedAt { Text(start, style: .timer).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         case .timer:
-            if let end = activity.endsAt, end > .now { countdown(to: end).foregroundStyle(.orange) } else { Text(activity.title).foregroundStyle(.orange) }
+            if activity.isRinging {
+                Button("Stop") { Haptics.tap(services.settings); services.timer.cancel() }.buttonStyle(CapsuleButtonStyle(tint: .orange))
+            } else if let end = activity.endsAt, end > .now { countdown(to: end).foregroundStyle(.orange) } else { Text(activity.title).foregroundStyle(.orange) }
         case .download:
             if let progress = activity.progress { Text(progress, format: .percent.precision(.fractionLength(0))) } else {
                 Text("…").foregroundStyle(.secondary)

@@ -12,6 +12,7 @@ final class AppServices {
     let timer = TimerService()
     let lyrics = LyricsService()
     @ObservationIgnored let bridge = MenuBarAXBridge()
+    @ObservationIgnored private let alarm: TimerAlarm
     @ObservationIgnored private let activities = LiveActivityManager()
     @ObservationIgnored private let hud = SystemHUDMonitor()
     @ObservationIgnored private let privacy = PrivacyMonitor()
@@ -26,6 +27,7 @@ final class AppServices {
     init(settings: AppSettings = AppSettings(), shelf: ShelfStore = ShelfStore()) {
         self.settings = settings
         self.shelf = shelf
+        alarm = TimerAlarm(settings: settings)
     }
 
     func start() {
@@ -53,6 +55,11 @@ final class AppServices {
         activities.onChange = { [weak self] list in self?.windows.values.forEach { $0.machine.setActivities(list) } }
         media.onChange = { [weak self] in self?.mediaChanged() }
         timer.onChange = { [weak self] in self?.activities.set($0, for: .timer) }
+        timer.onRing = { [weak self] rings in
+            guard let self else { return }
+            rings ? self.alarm.start() : self.alarm.stop()
+            self.updateVisibility()
+        }
         privacy.onChange = { [weak self] kind, activity in self?.activities.set(activity, for: kind) }
         downloads.onChange = { [weak self] in self?.activities.set($0, for: .download) }
         bridge.onChange = { [weak self] in self?.activities.set($0, for: .bridged) }
@@ -124,6 +131,7 @@ final class AppServices {
         case "shelf": machines.forEach { $0.expand(.shelf) }
         case "siri": machines.forEach { $0.dock(width: 520, aura: true) }
         case "media": activities.set(Activity(kind: .media, title: "Sample"), for: .media)
+        case "timer": Task { await probeTimer() }
         case "cycle": Task { await FrameProbe.run(machines) }
         default: break
         }
@@ -133,6 +141,24 @@ final class AppServices {
             print("state", machines.first.map { String(describing: $0.state).prefix(90) } ?? "none")
             fflush(stdout)
         }
+    }
+
+    /// Lets a one second timer ring once.
+    private func probeTimer() async {
+        setlinebuf(stdout)
+        let clock = ContinuousClock()
+        for _ in 0..<2 {
+            let trackpads = TrackpadActuator(), start = clock.now
+            let count = await trackpads.open()
+            print("TIMER opened", count, "trackpads in", clock.now - start, "accepted", await trackpads.pulse())
+        }
+        timer.start(seconds: 1)
+        try? await clock.sleep(for: .milliseconds(2_300))
+        print("TIMER finished", timer.isFinished, "playing", alarm.isPlaying)
+        try? await clock.sleep(for: .seconds(1))
+        timer.cancel()
+        print("TIMER stopped", !timer.isActive, "playing", alarm.isPlaying)
+        fflush(stdout)
     }
     #endif
 
@@ -161,7 +187,8 @@ final class AppServices {
     }
 
     private func updateVisibility() {
-        for (id, window) in windows { window.setHidden(settings.hidesInFullscreen && fullscreen.covered.contains(id)) }
+        // A ringing timer has to be reachable, even over a full screen video.
+        for (id, window) in windows { window.setHidden(settings.hidesInFullscreen && !timer.isFinished && fullscreen.covered.contains(id)) }
     }
 
     /// Opening the app while it runs opens the notch on the display with the pointer.

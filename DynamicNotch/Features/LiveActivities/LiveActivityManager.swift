@@ -25,9 +25,12 @@ struct Activity: Identifiable, Equatable, Sendable {
     var endsAt: Date?
     var progress: Double?
     var isPaused = false
+    /// A finished timer. It needs an answer, so it goes before everything else.
+    var isRinging = false
     var url: URL?
 
     var id: Kind { kind }
+    var priority: Int { isRinging ? 200 : kind.priority }
 }
 
 /// Collects activities from every source. The state machines sort by priority.
