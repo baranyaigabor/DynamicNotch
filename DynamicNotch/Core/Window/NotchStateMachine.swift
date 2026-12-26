@@ -72,6 +72,8 @@ enum NotchState: Equatable {
 final class NotchStateMachine {
     private(set) var state: NotchState = .idle
     private(set) var showsAura = true
+    /// Camera or microphone in use. Only a dot next to the notch, so it never pushes anything out.
+    private(set) var privacy: Activity?
     var geometry: NotchGeometry
     var lastTab: NotchTab = .home
     /// Tabs that are turned on, in display order.
@@ -126,7 +128,12 @@ final class NotchStateMachine {
     func setActivities(_ new: [Activity]) {
         // Already open while the timer ends: show it right there.
         if expandedTab == .home, new.contains(where: \.isRinging), !activities.contains(where: \.isRinging) { panel = .timer }
-        activities = new
+        activities = new.filter { !$0.kind.isPrivacyDot }
+        let dot = new.first { $0.kind == .camera } ?? new.first { $0.kind == .microphone }
+        if dot != privacy {
+            withAnimation(.easeOut(duration: 0.2)) { privacy = dot }
+            willTransition?(state)
+        }
         refresh()
     }
 

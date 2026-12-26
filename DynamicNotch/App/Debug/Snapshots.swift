@@ -58,6 +58,10 @@ enum Snapshots {
             let recording = Activity(kind: .recording, startedAt: .now)
             shot("\(name)-screen", geometry, services, folder) { $0.setActivities([recording]) }
             shot("\(name)-screen-media", geometry, services, folder) { $0.setActivities([recording, media]) }
+            let microphone = Activity(kind: .microphone), camera = Activity(kind: .camera)
+            shot("\(name)-dot-mic", geometry, services, folder) { $0.setActivities([microphone]) }
+            shot("\(name)-dot-media", geometry, services, folder) { $0.setActivities([microphone, media]) }
+            shot("\(name)-dot-split", geometry, services, folder) { $0.setActivities([camera, recording, media]) }
             shot("\(name)-siri", geometry, services, folder) { $0.dock(aura: true) }
         }
     }

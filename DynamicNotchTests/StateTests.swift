@@ -36,9 +36,24 @@ struct StateTests {
         #expect(room / 2 >= NotchGeometry.bubbleGap + ScreenSharingPill.size.width)
     }
 
+    @MainActor @Test func cameraAndMicrophoneAreOnlyADot() {
+        let machine = NotchStateMachine(geometry: Self.notch), microphone = Activity(kind: .microphone), camera = Activity(kind: .camera)
+        machine.setActivities([microphone])
+        #expect(machine.state == .idle && machine.privacy == microphone)
+        machine.setActivities([microphone, camera, media, timer])
+        #expect(machine.state == .split(primary: timer, secondary: media) && machine.privacy == camera)
+        machine.setActivities([media])
+        #expect(machine.state == .compact(primary: media) && machine.privacy == nil)
+        for state in [NotchState.idle, .compact(primary: media), .split(primary: timer, secondary: recording)] {
+            let bubble = state.detached.map { NotchGeometry.bubbleGap + Self.notch.bubbleWidth(for: $0) } ?? 0
+            let room = (Self.notch.windowSize(for: state, hasDot: true).width - Self.notch.size(for: state).width) / 2
+            #expect(room >= bubble + NotchGeometry.bubbleGap + NotchGeometry.dotSize)
+        }
+    }
+
     @Test func barReachesBelowTheCameraHousing() {
         let geometry = NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117), restingSize: CGSize(width: 185, height: 32))
-        #expect(geometry.size(for: .compact(primary: Activity(kind: .microphone))).height == 33)
+        #expect(geometry.size(for: .compact(primary: Activity(kind: .media))).height == 33)
         #expect(geometry.size(for: .idle).height == 32)
     }
 

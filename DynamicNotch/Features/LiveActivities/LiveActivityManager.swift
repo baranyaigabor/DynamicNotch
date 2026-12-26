@@ -5,6 +5,9 @@ struct Activity: Identifiable, Equatable, Sendable {
     enum Kind: String, CaseIterable, Sendable {
         case recording, camera, meeting, timer, microphone, muted, agent, download, media, bridged
 
+        /// Shown like on the iPhone: a colored dot instead of an entry of the island.
+        var isPrivacyDot: Bool { self == .camera || self == .microphone }
+
         var priority: Int {
             switch self {
             // Being muted without noticing is worse than anything else here.
