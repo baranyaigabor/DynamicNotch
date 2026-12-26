@@ -37,20 +37,21 @@ struct NotchRootView: View {
             .frame(width: size.width, height: size.height, alignment: .top)
             .background { background(glass: glass) }
             .clipShape(shape)
+            // The rim and the glow are always there and only fade. An inserted view would start
+            // at the final size instead of moving with the shape.
             .overlay {
-                if glass {
-                    // Bright at the bottom rim, gone where the shape meets the screen edge.
-                    shape.stroke(LinearGradient(colors: [.white.opacity(machine.geometry.mode == .notch ? 0 : 0.10), .white.opacity(0.32)],
-                                                startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                }
+                // Bright at the bottom rim, gone where the shape meets the screen edge.
+                shape.stroke(LinearGradient(colors: [.white.opacity(machine.geometry.mode == .notch ? 0 : 0.10), .white.opacity(0.32)],
+                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .opacity(glass ? 1 : 0)
             }
             // Behind the black surface, so the light only shows around its edge.
             .background {
-                if state == .siriAura, machine.showsAura {
-                    SiriAuraView(geometry: machine.geometry, isLowPower: services.power.isLowPower)
-                        .padding(-SiriAuraView.AuraView.margin)
-                        .transition(.opacity)
-                }
+                let isLit = state == .siriAura && machine.showsAura
+                SiriAuraView(mode: machine.geometry.mode, isActive: isLit, isLowPower: services.power.isLowPower,
+                             topRadius: machine.geometry.topRadius(for: state), bottomRadius: machine.geometry.bottomRadius(for: state))
+                    .padding(-SiriAuraView.margin)
+                    .opacity(isLit ? 1 : 0)
             }
             .contentShape(shape)
             .onTapGesture { if !machine.state.isExpanded { machine.expand() } }
@@ -58,15 +59,13 @@ struct NotchRootView: View {
     }
 
     /// Opaque black next to the camera, slightly translucent further down when open.
-    @ViewBuilder private func background(glass: Bool) -> some View {
-        if glass, machine.state.isExpanded {
-            ZStack {
-                BackdropBlur()
-                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.2),
-                                       .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
-            }
-        } else {
-            Color.black
+    private func background(glass: Bool) -> some View {
+        let isTranslucent = glass && machine.state.isExpanded
+        return ZStack {
+            if isTranslucent { BackdropBlur() }
+            // One layer for every state, so the black never thins out while the size changes.
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.2),
+                                   .init(color: .black.opacity(isTranslucent ? 0.78 : 1), location: 1)], startPoint: .top, endPoint: .bottom)
         }
     }
 

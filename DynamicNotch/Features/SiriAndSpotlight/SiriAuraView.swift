@@ -1,29 +1,54 @@
 import SwiftUI
 
-/// Rotating Apple Intelligence style rim. A conic gradient behind a stroked mask,
-/// animated by the render server. The view exists only while Siri is docked.
-struct SiriAuraView: NSViewRepresentable {
-    let geometry: NotchGeometry
+/// Rotating Apple Intelligence style rim. Takes part in the size animation of the surface,
+/// so the light stays on its edge.
+struct SiriAuraView: View, Animatable {
+    /// Room for the glow around the surface.
+    static let margin: CGFloat = 16
+    let mode: NotchGeometry.Mode
+    let isActive: Bool
     let isLowPower: Bool
+    var topRadius: CGFloat
+    var bottomRadius: CGFloat
+
+    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(topRadius, bottomRadius) }
+        set { topRadius = newValue.first; bottomRadius = newValue.second }
+    }
+
+    var body: some View {
+        AuraLayer(mode: mode, isActive: isActive, isLowPower: isLowPower, topRadius: topRadius, bottomRadius: bottomRadius)
+    }
+}
+
+/// A conic gradient behind a stroked mask, animated by the render server.
+/// Nothing is drawn or animated while it is inactive.
+private struct AuraLayer: NSViewRepresentable {
+    let mode: NotchGeometry.Mode
+    let isActive: Bool
+    let isLowPower: Bool
+    let topRadius: CGFloat
+    let bottomRadius: CGFloat
 
     func makeNSView(context: Context) -> AuraView { AuraView() }
 
     func updateNSView(_ view: AuraView, context: Context) {
         view.lowPower = isLowPower
-        view.makePath = { [geometry] rect in
-            switch geometry.mode {
-            case .notch: NotchShape(topRadius: geometry.topRadius(for: .siriAura), bottomRadius: geometry.bottomRadius(for: .siriAura)).path(in: rect).cgPath
-            case .island: PillShape(radius: geometry.bottomRadius(for: .siriAura)).path(in: rect).cgPath
+        view.isActive = isActive
+        view.makePath = { [mode, topRadius, bottomRadius] rect in
+            switch mode {
+            case .notch: NotchShape(topRadius: topRadius, bottomRadius: bottomRadius).path(in: rect).cgPath
+            case .island: PillShape(radius: bottomRadius).path(in: rect).cgPath
             }
         }
         view.needsLayout = true
     }
 
     final class AuraView: NSView {
-        /// Room for the glow around the surface.
-        static let margin: CGFloat = 16
         var makePath: ((CGRect) -> CGPath)?
         var lowPower = false { didSet { if lowPower != oldValue { restart() } } }
+        var isActive = false { didSet { if isActive != oldValue { activityChanged() } } }
+        private var rest: Task<Void, Never>?
 
         private let gradient = CAGradientLayer()
         /// Stretches the round gradient to the wide surface, so every color gets its share.
@@ -38,6 +63,7 @@ struct SiriAuraView: NSViewRepresentable {
             gradient.startPoint = CGPoint(x: 0.5, y: 0.5)
             gradient.endPoint = CGPoint(x: 0.5, y: 0)
             gradient.colors = [0x32D7FF, 0x5E7BFF, 0xB35CFF, 0xFF4FD8, 0xFF7A59, 0xFFB340, 0xFF4FD8, 0x8A6BFF, 0x32D7FF].map(Self.color)
+            stage.isHidden = true
             stage.addSublayer(gradient)
             layer?.addSublayer(stage)
             let mask = CALayer()
@@ -70,6 +96,7 @@ struct SiriAuraView: NSViewRepresentable {
 
         override func layout() {
             super.layout()
+            guard !stage.isHidden else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             // The square covers the view at every angle once the stage is stretched.
@@ -81,7 +108,7 @@ struct SiriAuraView: NSViewRepresentable {
             gradient.position = CGPoint(x: side / 2, y: side / 2)
             layer?.mask?.frame = bounds
             layer?.mask?.rasterizationScale = window?.backingScaleFactor ?? 2
-            let path = makePath?(bounds.insetBy(dx: Self.margin, dy: Self.margin))
+            let path = makePath?(bounds.insetBy(dx: SiriAuraView.margin, dy: SiriAuraView.margin))
             for stroke in strokes { stroke.layer.frame = bounds; stroke.layer.path = path }
             CATransaction.commit()
         }
@@ -91,9 +118,25 @@ struct SiriAuraView: NSViewRepresentable {
             window == nil ? gradient.removeAllAnimations() : restart()
         }
 
+        private func activityChanged() {
+            rest?.cancel()
+            if isActive {
+                stage.isHidden = false
+                needsLayout = true
+                return restart()
+            }
+            // The colors keep turning until the view has faded out.
+            rest = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(700))
+                guard !Task.isCancelled, let self else { return }
+                stage.isHidden = true
+                gradient.removeAllAnimations()
+            }
+        }
+
         private func restart() {
             gradient.removeAllAnimations()
-            guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+            guard window != nil, !stage.isHidden, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
             let spin = CABasicAnimation(keyPath: "transform.rotation.z")
             spin.fromValue = 0
             spin.toValue = 2 * Double.pi
