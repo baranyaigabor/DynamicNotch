@@ -78,7 +78,7 @@ final class CampoDockingService {
         guard let window = Self.floatingWindow(of: observer.application), Self.isVisible(pid),
               let size = window.size, let origin = window.position,
               let screen = NSScreen.screens.first(where: { $0.displayID.map { CGDisplayBounds($0).contains(CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2)) } ?? false }),
-              let displayID = screen.displayID else {
+              let displayID = screen.displayID, let surfaceBottom = surfaceBottom?(displayID) else {
             phase = .closed
             if dockedPID == pid { update(nil, pid: nil) }
             return
@@ -92,7 +92,7 @@ final class CampoDockingService {
             update(Dock(displayID: displayID, showsAura: showsAura), pid: pid)
         case .open:
             update(Dock(displayID: displayID, showsAura: showsAura), pid: pid)
-            let target = Self.dockedOrigin(panel: size, display: display, surfaceBottom: surfaceBottom?(displayID) ?? 0)
+            let target = Self.dockedOrigin(panel: size, display: display, surfaceBottom: surfaceBottom)
             if hypot(origin.x - target.x, origin.y - target.y) > 1 { window.move(to: target) }
         }
     }

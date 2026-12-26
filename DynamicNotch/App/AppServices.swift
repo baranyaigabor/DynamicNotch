@@ -74,7 +74,7 @@ final class AppServices {
         drag.onEnded = { [weak self] in self?.windows.values.forEach { $0.dragEnded() } }
         fullscreen.onChange = { [weak self] _ in self?.updateVisibility() }
         docking.surfaceBottom = { [weak self] id in
-            self?.windows[id].map { $0.machine.geometry.topGap + $0.machine.geometry.size(for: .siriAura).height }
+            self?.windows[id].flatMap { $0.isHidden ? nil : $0.machine.geometry.topGap + $0.machine.geometry.size(for: .siriAura).height }
         }
         docking.onChange = { [weak self] dock in
             guard let self else { return }
