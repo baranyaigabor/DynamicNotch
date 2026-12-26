@@ -56,6 +56,7 @@
 		4DB090156A1C54BC3DED628D /* AgentReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C871D943711EE1CBA276221 /* AgentReply.swift */; };
 		50E054667113448111F10C4D /* ParentWatch.m in Sources */ = {isa = PBXBuildFile; fileRef = 4F631F90321DDF4B61297DDA /* ParentWatch.m */; };
 		534CE93EACC227968E55E52E /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFDCCA3979170118196411C0 /* StateTests.swift */; };
+		598A92138470720CD5BADA34 /* ExposeProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF50E47AC7C9C824A8C100E /* ExposeProbe.swift */; };
 		59BDE4F0E15685D1274F6AD9 /* CampoDockingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335EB3955D0A283A582F7158 /* CampoDockingService.swift */; };
 		5BB8FB60589F65AF0E07A90E /* AgentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77DA4ECA7CC455F2D8C41024 /* AgentStore.swift */; };
 		5E0F2FE07E4BEB9498831960 /* TimerDone.caf in Resources */ = {isa = PBXBuildFile; fileRef = 357DD43073DBD6F7F304FB40 /* TimerDone.caf */; };
@@ -89,6 +90,7 @@
 		A1D74283E2BFE8114AE44291 /* now_playing.h in Headers */ = {isa = PBXBuildFile; fileRef = 8882CB22ABD39589D9F63EEF /* now_playing.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		A3DB6F48ACFFCBC8E640E9D2 /* AccessibilitySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6D42531EE8D5227D8BBBFC /* AccessibilitySupport.swift */; };
 		A404ACCBBAA16151F24E3D58 /* AdapterStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E9982AAB9EC4B42F4794D3 /* AdapterStream.swift */; };
+		A56BE6174FED9E1CA01ED987 /* ExposeMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B08CC8F5F3DAF753181042F /* ExposeMonitor.swift */; };
 		A9C59E11E899457B5E1FF8E1 /* now_playing.m in Sources */ = {isa = PBXBuildFile; fileRef = 09D1D62BF495A1BEDB8AB37C /* now_playing.m */; };
 		A9EA702CE25F63AC9B986A62 /* Symbols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56F12F0319E9B93064AE791D /* Symbols.swift */; };
 		AB0AE2F509F936C6815D3359 /* TimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B8DE101032843F38C7BBF3 /* TimerTests.swift */; };
@@ -184,10 +186,12 @@
 		1578761F64FE65CBE6EC8AAF /* AgentCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentCommand.swift; sourceTree = "<group>"; };
 		190D130901136BB909C68E9C /* IslandStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandStyles.swift; sourceTree = "<group>"; };
 		1B551D01D2DDABF5FF970589 /* env.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = env.h; sourceTree = "<group>"; };
+		1EF50E47AC7C9C824A8C100E /* ExposeProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposeProbe.swift; sourceTree = "<group>"; };
 		1F5332191D5E92664292D50C /* LyricsClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsClock.swift; sourceTree = "<group>"; };
 		230B42EA1DF3FA1DFFAA52A9 /* MicMuteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicMuteTests.swift; sourceTree = "<group>"; };
 		250A3E77BEB205EEF8BBFDDE /* RemindersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersView.swift; sourceTree = "<group>"; };
 		25B8DE101032843F38C7BBF3 /* TimerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerTests.swift; sourceTree = "<group>"; };
+		2B08CC8F5F3DAF753181042F /* ExposeMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposeMonitor.swift; sourceTree = "<group>"; };
 		2D9EC1564B1F4A05F79D70CA /* MediaRemote.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaRemote.h; sourceTree = "<group>"; };
 		2FACD8D0310F584A6246ACB4 /* commands.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = commands.m; sourceTree = "<group>"; };
 		3206C187914A70996BC258DC /* stream.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = stream.m; sourceTree = "<group>"; };
@@ -346,6 +350,7 @@
 			isa = PBXGroup;
 			children = (
 				7B2FA8EA7EE985EE5304DB51 /* DockProbe.swift */,
+				1EF50E47AC7C9C824A8C100E /* ExposeProbe.swift */,
 				5DF7C0D646186336E9B4572D /* FrameProbe.swift */,
 				B21BD3A29B7A91DE0F3EB1E9 /* KeyProbe.swift */,
 				0091B0320860D2AB88BAAD9B /* Snapshots.swift */,
@@ -430,6 +435,7 @@
 			isa = PBXGroup;
 			children = (
 				4D8E5E0FF12299B421E8FD26 /* DragMonitor.swift */,
+				2B08CC8F5F3DAF753181042F /* ExposeMonitor.swift */,
 				CA3E6F5FAA86FF61BAC5F165 /* FullscreenMonitor.swift */,
 				6BCA81F1652A79BDA47E7639 /* PowerStateMonitor.swift */,
 			);
@@ -947,6 +953,8 @@
 				28075AC1E5A9D800A522A7E9 /* DockProbe.swift in Sources */,
 				8D74284A55F2D474F9B4F1D1 /* DownloadMonitor.swift in Sources */,
 				120E9BE7FB72F8B49E3F3363 /* DragMonitor.swift in Sources */,
+				A56BE6174FED9E1CA01ED987 /* ExposeMonitor.swift in Sources */,
+				598A92138470720CD5BADA34 /* ExposeProbe.swift in Sources */,
 				E434256AAB6B93FC1F9A9C07 /* FrameProbe.swift in Sources */,
 				DC0C22B44D391A9B0C1278E8 /* FullscreenMonitor.swift in Sources */,
 				A0D6ABDDD27034F460B54138 /* Haptics.swift in Sources */,

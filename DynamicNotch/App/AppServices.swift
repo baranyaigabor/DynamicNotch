@@ -27,7 +27,9 @@ final class AppServices {
     @ObservationIgnored private let docking = CampoDockingService()
     @ObservationIgnored private let drag = DragMonitor()
     @ObservationIgnored private let fullscreen = FullscreenMonitor()
+    @ObservationIgnored private let expose = ExposeMonitor()
     @ObservationIgnored private var windows: [CGDirectDisplayID: NotchWindowController] = [:]
+    @ObservationIgnored private var uncovering: Task<Void, Never>?
     @ObservationIgnored private var unreadTasks: Set<AgentTask.ID> = []
     @ObservationIgnored private var pausedMedia: Task<Void, Never>?
     @ObservationIgnored private var settingsWindow: SettingsWindow?
@@ -109,7 +111,22 @@ final class AppServices {
             self.windows[id]?.dragBegan(opensShelf: true)
         }
         drag.onEnded = { [weak self] in self?.windows.values.forEach { $0.dragEnded() } }
-        fullscreen.onChange = { [weak self] _ in self?.updateVisibility() }
+        fullscreen.onChange = { [weak self] covered in
+            guard let self else { return }
+            self.uncovering?.cancel()
+            guard self.windows.contains(where: { $0.value.isHidden && !covered.contains($0.key) }) else { return self.updateVisibility() }
+            // Opening Mission Control leaves the full screen a moment before it is noticed. Without the wait the notch would dart out.
+            self.uncovering = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(120))
+                if !Task.isCancelled { self?.updateVisibility() }
+            }
+        }
+        expose.onChange = { [weak self] _ in
+            guard let self else { return }
+            // It may close on another desktop than it opened on. Where the notch is to stay away, it must not show up first.
+            if !self.expose.isOpen { self.fullscreen.refresh() }
+            self.updateVisibility()
+        }
         docking.surfaceBottom = { [weak self] id in
             self?.windows[id].flatMap { $0.isHidden ? nil : $0.machine.geometry.topGap + $0.machine.geometry.size(for: .siriAura).height }
         }
@@ -139,6 +156,7 @@ final class AppServices {
         settings.downloads && awake ? downloads.start() : downloads.stop()
         settings.opensOnDrag && awake ? drag.start() : drag.stop()
         settings.hidesInFullscreen ? fullscreen.start() : fullscreen.stop()
+        awake ? expose.start() : expose.stop()
         settings.siriDocking && awake ? docking.start() : docking.stop()
         settings.menuBarBridge && awake ? bridge.start() : bridge.stop()
         hud.apply(volume: settings.volumeHUD && awake, brightness: settings.brightnessHUD && awake,
@@ -179,6 +197,7 @@ final class AppServices {
         case "shelf": machines.forEach { $0.expand(.shelf) }
         case "siri": machines.forEach { $0.dock(aura: true) }
         case "media": activities.set(Activity(kind: .media, title: "Sample"), for: .media)
+        case "expose": Task { await ExposeProbe.run(expose) { [weak self] in self?.windows.values.first.map { $0.isHidden ? "hidden" : $0.machine.isTucked ? "tucked" : "shown" }.map { "\($0), covered \(self?.fullscreen.covered.count ?? -1)" } ?? "none" } }
         case "keys": Task { await KeyProbe.run({ self.hud.setKeys($0) }) { self.hud.levels } }
         case "timer": Task { await probeTimer() }
         case "dock": Task { await DockProbe.run { machines.map { $0.state == .siriAura ? "aura" : "-" }.joined(separator: ",") } }
@@ -241,7 +260,11 @@ final class AppServices {
     private func updateVisibility() {
         // A ringing timer and the mute button of a call have to be reachable, even in full screen.
         let isNeeded = timer.isFinished || microphone.isInCall || microphone.isMuted
-        for (id, window) in windows { window.setHidden(settings.hidesInFullscreen && !isNeeded && fullscreen.covered.contains(id)) }
+        for (id, window) in windows {
+            // Spread out windows are small, so what covers a display is only known again afterwards.
+            if !expose.isOpen { window.setHidden(settings.hidesInFullscreen && !isNeeded && fullscreen.covered.contains(id)) }
+            window.setSpread(expose.isOpen)
+        }
     }
 
     /// Opening the app while it runs opens the notch on the display with the pointer.

@@ -24,6 +24,8 @@ struct NotchRootView: View {
             surface
         }
         .padding(.top, geometry.topGap)
+        // Everything at once: the surface, the bubble and the dot.
+        .offset(y: machine.isAway ? -(geometry.topGap + geometry.barHeight + 12) : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)

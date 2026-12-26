@@ -77,6 +77,20 @@ struct StateTests {
         #expect(NotchTab.shelf.neighbour(1, in: all) == .shelf)
     }
 
+    @MainActor @Test func aTuckedNotchShowsNothingAndComesBackToWhatGoesOn() {
+        let machine = NotchStateMachine(geometry: Self.notch)
+        machine.setActivities([media])
+        machine.expand(.home)
+        machine.tuck(true)
+        #expect(machine.state == .idle && machine.isTucked && !machine.canPresent)
+        machine.expand()
+        machine.present(hud)
+        machine.setActivities([media, timer])
+        #expect(machine.state == .idle)
+        machine.tuck(false)
+        #expect(machine.state == .split(primary: timer, secondary: media))
+    }
+
     @MainActor @Test func aFileOnItsWayInDoesNotDecideTheNextOpening() {
         let machine = NotchStateMachine(geometry: Self.notch)
         machine.expand(.shelf, remembers: false)

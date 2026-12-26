@@ -15,6 +15,7 @@ enum Snapshots {
         if only == nil || only == "mute-motion" { muteMotion(to: folder) }
         if only == nil || only == "lyrics-motion" { lyricsMotion(to: folder) }
         if only == nil || only == "home-motion" { homeMotion(to: folder) }
+        if only == nil || only == "tuck-motion" { tuckMotion(to: folder) }
         if UserDefaults.standard.bool(forKey: "quick") { return }
         let services = AppServices.preview()
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
@@ -169,6 +170,40 @@ enum Snapshots {
             try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "home-motion.png"))
         }
         window.orderOut(nil)
+    }
+
+    /// Films the notch leaving for Mission Control and coming back, attached to the edge and as an island.
+    static func tuckMotion(to folder: URL) {
+        let services = AppServices.preview(), screen = CGRect(x: 0, y: 0, width: 1512, height: 982), size = CGSize(width: 460, height: 70)
+        let modes = [NotchGeometry(mode: .notch, screenFrame: screen, restingSize: CGSize(width: 190, height: 32)), NotchGeometry(mode: .island, screenFrame: screen, restingSize: CGSize(width: 120, height: 28))]
+        let delays = [0, 0.06, 0.12, 0.2, 0.28, 0.36, 0.6]
+        let strip = NSImage(size: CGSize(width: size.width * Double(delays.count), height: size.height * 4))
+        for (index, geometry) in modes.enumerated() {
+            let machine = NotchStateMachine(geometry: geometry)
+            machine.setActivities([Activity(kind: .media, title: "Song"), Activity(kind: .timer, title: "Timer", startedAt: .now, endsAt: .now + 300)])
+            let host = NSHostingView(rootView: NotchRootView(machine: machine).environment(services).background(.teal))
+            let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: .now + 0.8)
+            for (row, tucks) in [true, false].enumerated() {
+                let start = Date.now
+                machine.tuck(tucks)
+                for (column, delay) in delays.enumerated() {
+                    RunLoop.main.run(until: start + delay + 0.01)
+                    guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { continue }
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    strip.lockFocus()
+                    bitmap.draw(in: CGRect(x: size.width * Double(column), y: size.height * Double(3 - index * 2 - row), width: size.width - 6, height: size.height - 6))
+                    strip.unlockFocus()
+                }
+            }
+            window.orderOut(nil)
+        }
+        if let data = strip.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) {
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "tuck-motion.png"))
+        }
     }
 
     /// Plays an invented song whose lines last 0.8 s and takes a picture in the middle of each.
