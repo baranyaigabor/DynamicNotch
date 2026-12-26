@@ -58,15 +58,13 @@ struct NotchRootView: View {
     }
 
     /// Opaque black next to the camera, slightly translucent further down when open.
-    @ViewBuilder private func background(glass: Bool) -> some View {
-        if glass, machine.state.isExpanded {
-            ZStack {
-                BackdropBlur()
-                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.2),
-                                       .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
-            }
-        } else {
-            Color.black
+    private func background(glass: Bool) -> some View {
+        let isTranslucent = glass && machine.state.isExpanded
+        return ZStack {
+            if isTranslucent { BackdropBlur() }
+            // One layer for every state, so the black never thins out while the size changes.
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.2),
+                                   .init(color: .black.opacity(isTranslucent ? 0.78 : 1), location: 1)], startPoint: .top, endPoint: .bottom)
         }
     }
 
