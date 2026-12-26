@@ -133,6 +133,7 @@ final class AppServices {
         case "siri": machines.forEach { $0.dock(aura: true) }
         case "media": activities.set(Activity(kind: .media, title: "Sample"), for: .media)
         case "timer": Task { await probeTimer() }
+        case "dock": Task { await DockProbe.run { machines.map { $0.state == .siriAura ? "aura" : "-" }.joined(separator: ",") } }
         case "cycle": Task { await FrameProbe.run(machines) }
         default: break
         }
