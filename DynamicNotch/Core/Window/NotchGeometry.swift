@@ -13,6 +13,9 @@ struct NotchGeometry: Equatable {
     static let islandTopGap: CGFloat = 8
     static let bubbleGap: CGFloat = 8
     static let contentHeight: CGFloat = 172
+    static let dotSize: CGFloat = 6
+    /// What the dot needs beside the surface.
+    static let dotRoom: CGFloat = bubbleGap + dotSize + 2
 
     init(mode: Mode, screenFrame: CGRect, restingSize: CGSize) {
         self.mode = mode
@@ -95,16 +98,18 @@ struct NotchGeometry: Equatable {
 
     /// Room around the surface for the spring's overshoot, the bubble and the glow.
     func canvasPadding(for state: NotchState) -> CGSize {
-        if let detached = state.detached { return CGSize(width: Self.bubbleGap + bubbleWidth(for: detached) + 10, height: 8) }
+        if let detached = state.detached { return CGSize(width: Self.bubbleGap + bubbleWidth(for: detached) + Self.dotRoom, height: 8) }
         return switch state {
         case .idle: CGSize(width: 0, height: 0)
-        case .compact, .split, .hud: CGSize(width: 10, height: 8)
+        case .compact, .split, .hud: CGSize(width: Self.dotRoom, height: 8)
         case .expanded, .siriAura: CGSize(width: 24, height: 24)
         }
     }
 
-    func windowSize(for state: NotchState) -> CGSize {
-        let size = size(for: state), pad = canvasPadding(for: state)
+    func windowSize(for state: NotchState, hasDot: Bool = false) -> CGSize {
+        let size = size(for: state)
+        var pad = canvasPadding(for: state)
+        if hasDot { pad.width = max(pad.width, Self.dotRoom) }
         return CGSize(width: size.width + 2 * pad.width, height: size.height + topGap + pad.height)
     }
 

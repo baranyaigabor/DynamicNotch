@@ -61,7 +61,7 @@ final class NotchWindowController {
     // MARK: Window size
 
     private func windowSize(_ state: NotchState) -> CGSize {
-        machine.geometry.windowSize(for: state)
+        machine.geometry.windowSize(for: state, hasDot: machine.privacy != nil)
     }
 
     /// Grow to the union before animating, shrink to the final size once it settled.
