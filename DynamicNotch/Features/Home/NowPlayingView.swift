@@ -2,12 +2,22 @@ import SwiftUI
 
 struct NowPlayingView: View {
     @Environment(AppServices.self) private var services
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var layout
     @Binding var showsOutputs: Bool
+    /// Nothing beside it, so it has the whole width of the notch.
+    var isWide = false
+    /// Hidden when the full lyrics view is shown beside the player.
+    var hidesLyricsRow = false
 
     private var media: MediaRemoteService { services.media }
+    private var transitionAnimation: Animation {
+        reduceMotion ? .easeOut(duration: 0.18) : .spring(response: 0.42, dampingFraction: 0.88)
+    }
 
     var body: some View {
         content
+            .animation(transitionAnimation, value: isWide)
             .onAppear(perform: updateLyrics)
             .onChange(of: media.nowPlaying) { _, _ in updateLyrics() }
             .onChange(of: services.settings.onlineLyrics) { _, _ in updateLyrics() }
@@ -15,37 +25,98 @@ struct NowPlayingView: View {
 
     @ViewBuilder private var content: some View {
         if let item = media.nowPlaying {
-            VStack(spacing: 8) {
-                HStack(spacing: 12) {
-                    artwork
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(item.title).font(.system(size: 14, weight: .semibold)).lineLimit(2)
-                        if !item.artist.isEmpty {
-                            Text(item.artist).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        lyricsRow(item)
-                    }
-                    Spacer(minLength: 0)
-                }
-                SeekBar(item: item) { media.seek(to: $0) }
-                controls(item)
+            if isWide {
+                widePlayer(item)
+            } else {
+                compactPlayer(item)
             }
         } else {
-            VStack(spacing: 8) {
-                Image(systemName: "music.note").font(.system(size: 26)).foregroundStyle(.tertiary)
-                Text(services.settings.media ? "Nothing playing" : "Now Playing is off")
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            emptyState
         }
     }
 
-    private var artwork: some View {
-        Button { media.openSource() } label: {
-            ArtworkView(image: media.artwork, size: 76, radius: 12)
+    private func widePlayer(_ item: NowPlaying) -> some View {
+        HStack(alignment: .center, spacing: 20) {
+            artwork(size: 108, radius: 16, badgeSize: 28)
+                .matchedGeometryEffect(id: "artwork", in: layout)
+
+            VStack(alignment: .leading, spacing: 10) {
+                trackInfo(item, titleSize: 16.5, artistSize: 13)
+                    .matchedGeometryEffect(id: "meta", in: layout)
+
+                SeekBar(item: item) { media.seek(to: $0) }
+                    .matchedGeometryEffect(id: "seek", in: layout)
+
+                controls(item)
+                    .matchedGeometryEffect(id: "controls", in: layout)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+
+    private func compactPlayer(_ item: NowPlaying) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                artwork(size: 76, radius: 12, badgeSize: 26)
+                    .matchedGeometryEffect(id: "artwork", in: layout)
+                trackInfo(item, titleSize: 14, artistSize: 12)
+                    .matchedGeometryEffect(id: "meta", in: layout)
+                Spacer(minLength: 0)
+            }
+            SeekBar(item: item) { media.seek(to: $0) }
+                .matchedGeometryEffect(id: "seek", in: layout)
+            controls(item)
+                .matchedGeometryEffect(id: "controls", in: layout)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+
+    private func trackInfo(_ item: NowPlaying, titleSize: CGFloat, artistSize: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(item.title)
+                .font(.system(size: titleSize, weight: .semibold))
+                .lineLimit(2)
+            if !item.artist.isEmpty {
+                Text(item.artist)
+                    .font(.system(size: artistSize))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            if !hidesLyricsRow {
+                lyricsRow(item)
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "music.note")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(.tertiary)
+                .frame(width: 44, height: 44)
+                .background(.white.opacity(0.06), in: .rect(cornerRadius: 12, style: .continuous))
+            Text(services.settings.media ? "Nothing playing" : "Now Playing is off")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func artwork(size: CGFloat, radius: CGFloat, badgeSize: CGFloat) -> some View {
+        Button {
+            Haptics.tap(services.settings)
+            media.openSource()
+        } label: {
+            ArtworkView(image: media.artwork, size: size, radius: radius)
+                .overlay {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(.white.opacity(0.1), lineWidth: 0.5)
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if let icon = media.sourceIcon {
-                        Image(nsImage: icon).resizable().frame(width: 26, height: 26).offset(x: 6, y: 6)
+                        Image(nsImage: icon).resizable().frame(width: badgeSize, height: badgeSize).offset(x: 6, y: 6)
                     }
                 }
         }
@@ -87,7 +158,10 @@ struct NowPlayingView: View {
     }
 
     private func control(_ symbol: String, _ label: String, size: CGFloat = 13, tint: Color = .white, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            Haptics.tap(services.settings)
+            action()
+        } label: {
             Image(systemName: symbol).font(.system(size: size, weight: .medium)).foregroundStyle(tint).frame(width: 32, height: 30)
         }
         .buttonStyle(IslandButtonStyle(cornerRadius: 10))
@@ -102,27 +176,12 @@ private struct LyricsStyle: ViewModifier {
     }
 }
 
-/// The lyric line for the current position. Wakes only at upcoming line starts, and only while playing.
+/// The lyric line for the current position.
 private struct LyricLineView: View {
     let lines: [LyricsService.LyricLine]
     let item: NowPlaying
 
-    var body: some View {
-        if item.isPlaying && item.timestamp != .distantPast {
-            TimelineView(.explicit(upcomingDates)) { context in
-                text(at: item.elapsed(at: context.date))
-            }
-        } else {
-            text(at: item.elapsed(at: .now))
-        }
-    }
-
-    /// Wall-clock moments at which the lines after the current position start.
-    private var upcomingDates: [Date] {
-        let rate = item.rate > 0 ? item.rate : 1
-        let first = (LyricsService.lineIndex(in: lines, at: item.elapsed(at: .now)) ?? -1) + 1
-        return lines[first...].map { item.timestamp.addingTimeInterval(($0.time - item.elapsed) / rate) }
-    }
+    var body: some View { LyricsClock(item: item, moments: lines.map(\.time)) { text(at: $0) } }
 
     private func text(at seconds: Double) -> some View {
         let line = LyricsService.lineIndex(in: lines, at: seconds).map { lines[$0].text } ?? ""

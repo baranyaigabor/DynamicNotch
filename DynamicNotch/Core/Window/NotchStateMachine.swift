@@ -1,11 +1,12 @@
 import SwiftUI
 
 enum NotchTab: String, CaseIterable, Equatable {
-    case home, agents, reminders, shelf
+    case home, calendar, agents, reminders, shelf
 
     var symbol: String {
         switch self {
         case .home: "house.fill"
+        case .calendar: "calendar"
         case .agents: AppSymbol.agent
         case .reminders: "checklist"
         case .shelf: "tray.full.fill"
@@ -15,6 +16,7 @@ enum NotchTab: String, CaseIterable, Equatable {
     var title: String {
         switch self {
         case .home: "Home"
+        case .calendar: "Calendar"
         case .agents: "Agents"
         case .reminders: "Reminders"
         case .shelf: "Shelf"
@@ -22,7 +24,7 @@ enum NotchTab: String, CaseIterable, Equatable {
     }
 
     /// Lists scroll up and down by themselves, so a vertical swipe must not close the notch.
-    var scrolls: Bool { self == .agents || self == .reminders }
+    var scrolls: Bool { self == .calendar || self == .agents || self == .reminders }
 
     /// The tab a swipe leads to. Stays put at both ends.
     func neighbour(_ step: Int, in tabs: [NotchTab]) -> NotchTab {
@@ -80,8 +82,8 @@ final class NotchStateMachine {
     var tabs = NotchTab.allCases { didSet { if let tab = expandedTab, !tabs.contains(tab) { expand(.home) } } }
     /// A panel in the Agents tab turns by sideways swipes itself, so they must not switch tabs.
     var ownsSwipes = false
-    /// What the right half of Home shows. Every opening starts with the calendar, or with a ringing timer.
-    var panel = HomePanel.calendar
+    /// What the right half of Home shows. Every opening starts with the lyrics and activities, or with a ringing timer.
+    var panel = HomePanel.main
 
     @ObservationIgnored private(set) var expandedTab: NotchTab?
     @ObservationIgnored private var hud: HUDType?
@@ -116,7 +118,7 @@ final class NotchStateMachine {
 
     func expand(_ tab: NotchTab? = nil) {
         let rings = activities.contains(where: \.isRinging)
-        if expandedTab == nil { panel = rings ? .timer : .calendar }
+        if expandedTab == nil { panel = rings ? .timer : .main }
         let wanted = tab ?? (rings ? .home : lastTab)
         let target = tabs.contains(wanted) ? wanted : .home
         lastTab = target

@@ -12,6 +12,8 @@ enum Snapshots {
         if only == nil { settings(to: folder); wheel(to: folder) }
         if only == nil || only == "timer" { timerWheels(to: folder) }
         if only == nil || only == "swipe" { scheduleWheel() }
+        if only == nil || only == "mute-motion" { muteMotion(to: folder) }
+        if only == nil || only == "lyrics-motion" { lyricsMotion(to: folder) }
         if UserDefaults.standard.bool(forKey: "quick") { return }
         let services = AppServices.preview()
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
@@ -32,7 +34,8 @@ enum Snapshots {
             shot("\(name)-volume", geometry, services, folder) { $0.present(.volume(level: 0.6, muted: false)) }
             shot("\(name)-battery", geometry, services, folder) { $0.present(.battery(percent: 82, charging: true, pluggedIn: true)) }
             shot("\(name)-airpods", geometry, services, folder) { $0.present(.bluetooth(name: "AirPods Pro", symbol: "airpods", battery: 90, connected: true)) }
-            shot("\(name)-home", geometry, services, folder) { $0.expand(.home) }
+            homeShots(name, geometry, services, folder)
+            shot("\(name)-calendar", geometry, services, folder) { $0.expand(.calendar) }
             for (panel, label) in [(HomePanel.timer, "timer"), (.customTimer, "timer-custom")] {
                 shot("\(name)-\(label)", geometry, services, folder) { $0.expand(.home); $0.panel = panel }
             }
@@ -88,7 +91,7 @@ enum Snapshots {
     /// Scrolls the real scroll view behind the day wheel and prints what gets selected.
     static func wheel(to folder: URL) {
         let services = AppServices.preview(), machine = NotchStateMachine(geometry: NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), restingSize: CGSize(width: 185, height: 32)))
-        machine.expand(.home)
+        machine.expand(.calendar)
         let host = NSHostingView(rootView: NotchRootView(machine: machine).environment(services).background(.gray))
         let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 760, height: 250), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -130,6 +133,81 @@ enum Snapshots {
         window.orderOut(nil)
     }
 
+    /// Plays an invented song whose lines last 0.8 s and takes a picture in the middle of each.
+    static func lyricsMotion(to folder: URL) {
+        let services = AppServices.preview()
+        services.settings.onlineLyrics = true
+        let lines = ["First line of the song", "A second one that is long enough to need two rows", "Third", "", "Fifth, after a pause", "Sixth", "Seventh and last"]
+        let item = NowPlaying(title: "Test", artist: "Nobody", album: "", bundleID: "com.apple.Music", isPlaying: true, duration: 60, elapsed: 0, timestamp: .now + 1)
+        services.media.loadPreview(item, artwork: nil)
+        services.lyrics.loadPreview(.synced(lines.enumerated().map { .init(time: Double($0.offset) * 0.8, text: $0.element) }), for: item)
+        let host = NSHostingView(rootView: LyricsView(item: item).frame(width: 306, height: 158).background(.black).environment(services).environment(\.colorScheme, .dark))
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 306, height: 158), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        let strip = NSImage(size: CGSize(width: 310 * 4, height: 162 * 2))
+        for index in 0..<8 {
+            RunLoop.main.run(until: item.timestamp + Double(index) * 0.8 + 0.6)
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { continue }
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            strip.lockFocus()
+            bitmap.draw(in: CGRect(x: 310 * (index % 4), y: 162 * (1 - index / 4), width: 306, height: 158))
+            strip.unlockFocus()
+        }
+        if let data = strip.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) {
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "lyrics-motion.png"))
+        }
+        window.orderOut(nil)
+    }
+
+    /// One strip of frames for muting and one for unmuting, to see the line being drawn.
+    static func muteMotion(to folder: URL) {
+        let services = AppServices.preview()
+        services.microphone.loadPreview(inCall: true, muted: false)
+        let host = NSHostingView(rootView: MicMuteButton().scaleEffect(3).frame(width: 120, height: 84).background(.black).environment(services).environment(\.colorScheme, .dark))
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 120, height: 84), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: .now + 0.6)
+        let strip = NSImage(size: CGSize(width: 120 * 9, height: 84 * 2))
+        for (row, muted) in [true, false].enumerated() {
+            let start = Date.now
+            services.microphone.loadPreview(inCall: true, muted: muted)
+            for frame in 0..<9 {
+                RunLoop.main.run(until: start + Double(frame) * 0.05)
+                guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { continue }
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                strip.lockFocus()
+                bitmap.draw(in: CGRect(x: 120 * frame, y: 84 * (1 - row), width: 120, height: 84))
+                strip.unlockFocus()
+            }
+            RunLoop.main.run(until: .now + 0.6)
+        }
+        if let data = strip.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) {
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "mute-motion.png"))
+        }
+        // The compact notch draws the line as it appears.
+        services.microphone.loadPreview(inCall: true, muted: true)
+        let compact = NSHostingView(rootView: MicMuteLeading().scaleEffect(3).frame(width: 120, height: 84).background(.black).environment(services).environment(\.colorScheme, .dark))
+        window.contentView = compact
+        let frames = NSImage(size: CGSize(width: 120 * 9, height: 84))
+        let start = Date.now
+        for frame in 0..<9 {
+            RunLoop.main.run(until: start + Double(frame) * 0.06)
+            guard let bitmap = compact.bitmapImageRepForCachingDisplay(in: compact.bounds) else { continue }
+            compact.cacheDisplay(in: compact.bounds, to: bitmap)
+            frames.lockFocus()
+            bitmap.draw(in: CGRect(x: 120 * frame, y: 0, width: 120, height: 84))
+            frames.unlockFocus()
+        }
+        if let data = frames.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) {
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "mute-motion-compact.png"))
+        }
+        window.orderOut(nil)
+    }
+
     /// Turns the wheel of the schedule panel forward and then back past today, where it has to stop.
     static func scheduleWheel() {
         final class Model { var day = Calendar.current.startOfDay(for: .now) }
@@ -156,6 +234,8 @@ enum Snapshots {
         jump(-7); print("SCHEDULE 7 days back:", state())
         wait(1); print("SCHEDULE at rest:", state())
         jump(2); print("SCHEDULE 2 days on again:", state())
+        jump(1); print("SCHEDULE 1 more:", state())
+        jump(12); print("SCHEDULE 12 more:", state())
         window.orderOut(nil)
     }
 
@@ -222,6 +302,38 @@ enum Snapshots {
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: name + ".png"))
         window.orderOut(nil)
+    }
+
+    private static func homeShots(_ name: String, _ geometry: NotchGeometry, _ services: AppServices, _ folder: URL) {
+        guard let item = services.media.nowPlaying else { return }
+        services.settings.onlineLyrics = true
+        defer {
+            services.loadPreview(ongoing: [])
+            services.lyrics.loadPreview(.unavailable, for: item)
+        }
+        // Invented lines. The sample song is at 1:37.
+        let text = ["Streetlights hum a quiet tune", "Paper moons above the bay", "We were running out of June", "Now the night is here to stay", "",
+                    "Hold the skyline in your hands, let the colors carry on", "Every window is a star", "Tell me when the dark is gone", "I will find you where you are"]
+        let lyrics = LyricsService.State.synced(text.enumerated().map { .init(time: 68 + Double($0.offset) * 5.5, text: $0.element) })
+        let timer = Activity(kind: .timer, title: "Timer", startedAt: .now - 46, endsAt: .now + 754)
+        let many = [Activity(kind: .meeting, title: "Design review", endsAt: .now + 272, url: URL(string: "https://meet.google.com/x")), timer,
+                    Activity(kind: .agent, title: "Compare the three cheapest flights to Lisbon", startedAt: .now - 42),
+                    Activity(kind: .download, title: "Xcode_27.4_beta.xip", progress: 0.62)]
+        for (label, state, ongoing) in [("home", LyricsService.State.unavailable, [Activity]()), ("home-lyrics", lyrics, []), ("home-lyrics-timer", lyrics, [timer]),
+                                        ("home-lyrics-many", lyrics, many), ("home-plain", .plain(text.joined(separator: "\n")), []),
+                                        ("home-activity", .unavailable, [timer]), ("home-activities", .unavailable, many)] {
+            services.lyrics.loadPreview(state, for: item)
+            services.loadPreview(ongoing: ongoing)
+            shot("\(name)-\(label)", geometry, services, folder) { $0.expand(.home) }
+        }
+        let artwork = services.media.artwork
+        services.lyrics.loadPreview(.off, for: item)
+        services.media.loadPreview(nil, artwork: nil)
+        for (label, ongoing) in [("home-silent", [Activity]()), ("home-silent-activities", many)] {
+            services.loadPreview(ongoing: ongoing)
+            shot("\(name)-\(label)", geometry, services, folder) { $0.expand(.home) }
+        }
+        services.media.loadPreview(item, artwork: artwork)
     }
 
     private static func scheduleShots(_ geometry: NotchGeometry, _ services: AppServices, _ folder: URL) {

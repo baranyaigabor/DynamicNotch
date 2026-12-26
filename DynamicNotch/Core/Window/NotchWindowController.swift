@@ -166,6 +166,8 @@ final class NotchWindowController {
     private func handleScroll(_ event: NSEvent) -> Bool {
         guard event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty else { return false }
         if event.phase.contains(.began) { scroll = .zero; scrollHandled = false }
+        // A list that saw the fingers land has to see them leave, or it waits for more for ever.
+        if !event.phase.isDisjoint(with: [.ended, .cancelled]) { return false }
         guard !scrollHandled else { return true }
         // Normalised so positive means the fingers moved right / down.
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
@@ -177,8 +179,10 @@ final class NotchWindowController {
             if scroll.height > 24 { scrollHandled = true; Haptics.tap(settings); machine.expand() }
             return true
         }
-        // The right half of Home scrolls by itself: days sideways, events up and down.
-        if tab == .home, event.locationInWindow.x > panel.frame.width / 2 { return false }
+        // The right half of Home scrolls up and down by itself: lyrics, outputs and the timer's wheels.
+        if tab == .home, !horizontal, event.locationInWindow.x > panel.frame.width / 2 { return false }
+        // The strip of days turns sideways. Below it a swipe switches tabs as everywhere else.
+        if tab == .calendar, panel.frame.height - event.locationInWindow.y < machine.geometry.topGap + machine.geometry.headerHeight + CalendarTabView.stripHeight { return false }
         if tab == .agents, machine.ownsSwipes { return false }
         if horizontal, abs(scroll.width) > 40 {
             scrollHandled = true

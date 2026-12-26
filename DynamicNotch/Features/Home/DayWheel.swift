@@ -33,16 +33,17 @@ struct DayWheel: View {
     private let days: ClosedRange<Int>
     /// Earlier days are dimmed, and the wheel springs back from them.
     private let first: Int?
+    private let visibleDays: Int
 
-    private static let visibleDays = 7
     /// A century each way, which no swipe reaches.
     private static let reach = 36_500
 
-    init(day: Binding<Date>, today: Date, startsToday: Bool = false) {
+    init(day: Binding<Date>, today: Date, startsToday: Bool = false, visibleDays: Int = 7) {
         let now = DayIndex.index(of: today), index = DayIndex.index(of: day.wrappedValue)
         _day = day
         self.today = today
         first = startsToday ? now : nil
+        self.visibleDays = max(1, visibleDays)
         days = (now - Self.reach)...(now + Self.reach)
         _centered = State(initialValue: index)
         _position = State(initialValue: ScrollPosition(id: index, anchor: .center))
@@ -54,7 +55,7 @@ struct DayWheel: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(days, id: \.self) { index in
-                        cell(index).containerRelativeFrame(.horizontal, count: Self.visibleDays, spacing: 0)
+                        cell(index).containerRelativeFrame(.horizontal, count: visibleDays, spacing: 0)
                     }
                 }
                 .scrollTargetLayout()

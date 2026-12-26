@@ -14,6 +14,8 @@ final class AppServices {
     let agents = AgentTaskService()
     let reminders = ReminderService()
     let microphone = MicMuteService()
+    /// Everything that is going on right now, most important first. For Home.
+    private(set) var ongoing: [Activity] = []
     @ObservationIgnored let bridge = MenuBarAXBridge()
     @ObservationIgnored private let alarm: TimerAlarm
     @ObservationIgnored private let activities = LiveActivityManager()
@@ -57,7 +59,10 @@ final class AppServices {
     private func connect() {
         settings.onChange = { [weak self] in self?.apply() }
         power.onChange = { [weak self] in self?.apply() }
-        activities.onChange = { [weak self] list in self?.windows.values.forEach { $0.machine.setActivities(list) } }
+        activities.onChange = { [weak self] list in
+            self?.windows.values.forEach { $0.machine.setActivities(list) }
+            self?.ongoing = list.filter { $0.kind != .media && !$0.kind.isPrivacyDot }.sorted { $0.priority > $1.priority }
+        }
         media.onChange = { [weak self] in self?.mediaChanged() }
         timer.onChange = { [weak self] in self?.activities.set($0, for: .timer) }
         timer.onRing = { [weak self] rings in
@@ -156,11 +161,14 @@ final class AppServices {
     }
 
     #if DEBUG
+    func loadPreview(ongoing: [Activity]) { self.ongoing = ongoing }
+
     /// `-hold home|shelf|siri|media|cycle` pins a state for resource measurements.
     func hold(_ name: String) {
         let machines = windows.values.map(\.machine)
         switch name {
         case "home": machines.forEach { $0.expand(.home) }
+        case "calendar": machines.forEach { $0.expand(.calendar) }
         case "agents": machines.forEach { $0.expand(.agents) }
         case "reminders": machines.forEach { $0.expand(.reminders) }
         case "shelf": machines.forEach { $0.expand(.shelf) }
