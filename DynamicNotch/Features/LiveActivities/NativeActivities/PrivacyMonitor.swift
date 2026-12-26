@@ -19,6 +19,8 @@ final class PrivacyMonitor {
     private var cameraListListener: CameraListener?
     private var processListListener: AudioListener?
     private var processListeners: [AudioObjectID: AudioListener] = [:]
+    private var deviceListListener: AudioListener?
+    private var deviceListeners: [AudioListener] = []
     private var since: [Activity.Kind: Date] = [:]
 
     private static let audioSystem = AudioObjectID(kAudioObjectSystemObject)
@@ -33,6 +35,8 @@ final class PrivacyMonitor {
         reloadCameras()
         processListListener = AudioListener(Self.audioSystem, AudioProperty.address(kAudioHardwarePropertyProcessObjectList)) { [weak self] in self?.reloadAudioProcesses() }
         reloadAudioProcesses()
+        deviceListListener = AudioListener(Self.audioSystem, AudioProperty.address(kAudioHardwarePropertyDevices)) { [weak self] in self?.reloadAudioDevices() }
+        reloadAudioDevices()
     }
 
     func stop() {
@@ -42,6 +46,8 @@ final class PrivacyMonitor {
         cameraListListener = nil
         processListListener = nil
         processListeners = [:]
+        deviceListListener = nil
+        deviceListeners = []
         for kind in [Activity.Kind.camera, .microphone] { report(kind, active: false) }
     }
 
@@ -66,11 +72,23 @@ final class PrivacyMonitor {
     // MARK: Microphone
 
     /// Per-process input state. A device flag could not tell a headset's output from its microphone.
+    /// macOS never announces a change of `IsRunningInput`, but the input devices of the process
+    /// change at the same moment.
     private func reloadAudioProcesses() {
         let ids = Set(AudioProperty.objects(Self.audioSystem, AudioProperty.address(kAudioHardwarePropertyProcessObjectList)))
         processListeners = processListeners.filter { ids.contains($0.key) }
-        for id in ids where processListeners[id] == nil {
-            processListeners[id] = AudioListener(id, AudioProperty.address(kAudioProcessPropertyIsRunningInput)) { [weak self] in self?.microphoneChanged() }
+        for id in ids where processListeners[id] == nil && !Self.isSystemListener(id) {
+            processListeners[id] = AudioListener(id, AudioProperty.address(kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput)) { [weak self] in self?.microphoneChanged() }
+        }
+        microphoneChanged()
+    }
+
+    /// Second signal, for an app that pauses its recording but keeps the device.
+    private func reloadAudioDevices() {
+        let devices = AudioProperty.objects(Self.audioSystem, AudioProperty.address(kAudioHardwarePropertyDevices))
+        let inputs = devices.filter { !AudioProperty.objects($0, AudioProperty.address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput)).isEmpty }
+        deviceListeners = inputs.map { device in
+            AudioListener(device, AudioProperty.address(kAudioDevicePropertyDeviceIsRunningSomewhere)) { [weak self] in self?.microphoneChanged() }
         }
         microphoneChanged()
     }
@@ -78,6 +96,18 @@ final class PrivacyMonitor {
     private func microphoneChanged() {
         let address = AudioProperty.address(kAudioProcessPropertyIsRunningInput)
         report(.microphone, active: processListeners.keys.contains { AudioProperty.get($0, address, UInt32(0)) == 1 })
+    }
+
+    /// "Hey Siri" and its helper open the microphone whenever the Mac plays a sound.
+    /// macOS does not show that as microphone use, so neither does the notch.
+    nonisolated static let systemListeners: Set<String> = ["corespeechd", "corespeechd_system", "historicalaudiod"]
+
+    private static func isSystemListener(_ id: AudioObjectID) -> Bool {
+        guard let pid = AudioProperty.get(id, AudioProperty.address(kAudioProcessPropertyPID), pid_t(0)) else { return false }
+        // The path is readable for processes of other users too, the name is not.
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
+        return systemListeners.contains(URL(filePath: String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)).lastPathComponent)
     }
 }
 
