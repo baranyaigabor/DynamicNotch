@@ -7,10 +7,12 @@ struct NotchRootView: View {
     var body: some View {
         let geometry = machine.geometry
         ZStack(alignment: .top) {
-            if case .split(_, let secondary) = machine.state {
-                SplitBubbleView(activity: secondary, size: geometry.bubbleSize)
-                    .offset(x: machine.size.width / 2 + NotchGeometry.bubbleGap + geometry.bubbleSize / 2)
-                    .transition(.offset(x: -(NotchGeometry.bubbleGap + geometry.bubbleSize)).combined(with: .scale(scale: 0.4)).combined(with: .opacity))
+            if let detached = machine.state.detached {
+                let width = geometry.bubbleWidth(for: detached)
+                SplitBubbleView(activity: detached, size: geometry.bubbleSize)
+                    .frame(height: machine.size.height)
+                    .offset(x: machine.size.width / 2 + NotchGeometry.bubbleGap + width / 2)
+                    .transition(.offset(x: -(NotchGeometry.bubbleGap + width)).combined(with: .scale(scale: 0.4)).combined(with: .opacity))
             }
             surface
         }
@@ -30,7 +32,7 @@ struct NotchRootView: View {
 
     private func island(_ shape: some Shape) -> some View {
         let state = machine.state, size = machine.size
-        let glass = services.settings.theme == .liquidGlass && state != .idle
+        let glass = services.settings.theme == .liquidGlass && !state.isAtRest
         return ZStack(alignment: .top) { content }
             .frame(width: size.width, height: size.height, alignment: .top)
             .background { background(glass: glass) }
@@ -42,7 +44,8 @@ struct NotchRootView: View {
                                                 startPoint: .top, endPoint: .bottom), lineWidth: 1)
                 }
             }
-            .overlay {
+            // Behind the black surface, so the light only shows around its edge.
+            .background {
                 if state == .siriAura, machine.showsAura {
                     SiriAuraView(geometry: machine.geometry, isLowPower: services.power.isLowPower)
                         .padding(-SiriAuraView.AuraView.margin)

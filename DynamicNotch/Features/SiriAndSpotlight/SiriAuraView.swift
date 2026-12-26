@@ -20,17 +20,16 @@ struct SiriAuraView: NSViewRepresentable {
     }
 
     final class AuraView: NSView {
-        /// Glow room around the surface.
-        static let margin: CGFloat = 20
+        /// Room for the glow around the surface.
+        static let margin: CGFloat = 16
         var makePath: ((CGRect) -> CGPath)?
         var lowPower = false { didSet { if lowPower != oldValue { restart() } } }
 
         private let gradient = CAGradientLayer()
         /// Stretches the round gradient to the wide surface, so every color gets its share.
         private let stage = CALayer()
-        private let strokes: [(layer: CAShapeLayer, width: CGFloat, opacity: Float)] = [
-            (CAShapeLayer(), 26, 0.10), (CAShapeLayer(), 14, 0.22), (CAShapeLayer(), 7, 0.45), (CAShapeLayer(), 2.5, 1),
-        ]
+        /// A bright line on the edge and one soft falloff. Half of each lies behind the surface.
+        private let strokes: [(layer: CAShapeLayer, width: CGFloat, blur: CGFloat)] = [(CAShapeLayer(), 4, 5), (CAShapeLayer(), 3, 0)]
 
         override init(frame: NSRect) {
             super.init(frame: frame)
@@ -46,9 +45,16 @@ struct SiriAuraView: NSViewRepresentable {
                 stroke.layer.fillColor = nil
                 stroke.layer.strokeColor = NSColor.black.cgColor
                 stroke.layer.lineWidth = stroke.width
-                stroke.layer.opacity = stroke.opacity
+                if stroke.blur > 0 {
+                    stroke.layer.shadowColor = NSColor.black.cgColor
+                    stroke.layer.shadowOffset = .zero
+                    stroke.layer.shadowRadius = stroke.blur
+                    stroke.layer.shadowOpacity = 0.9
+                }
                 mask.addSublayer(stroke.layer)
             }
+            // Only the colors move, so the blurred mask is drawn once.
+            mask.shouldRasterize = true
             layer?.mask = mask
         }
 
@@ -74,6 +80,7 @@ struct SiriAuraView: NSViewRepresentable {
             gradient.bounds = stage.bounds
             gradient.position = CGPoint(x: side / 2, y: side / 2)
             layer?.mask?.frame = bounds
+            layer?.mask?.rasterizationScale = window?.backingScaleFactor ?? 2
             let path = makePath?(bounds.insetBy(dx: Self.margin, dy: Self.margin))
             for stroke in strokes { stroke.layer.frame = bounds; stroke.layer.path = path }
             CATransaction.commit()

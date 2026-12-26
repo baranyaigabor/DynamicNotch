@@ -59,7 +59,7 @@ final class NotchWindowController {
     // MARK: Window size
 
     private func windowSize(_ state: NotchState) -> CGSize {
-        machine.geometry.windowSize(for: state, auraWidth: machine.auraWidth)
+        machine.geometry.windowSize(for: state)
     }
 
     /// Grow to the union before animating, shrink to the final size once it settled.
@@ -79,7 +79,7 @@ final class NotchWindowController {
         let geometry = machine.geometry
         panel.ignoresMouseEvents = state == .siriAura
         panel.setFrame(geometry.windowFrame(for: size), display: false)
-        let surface = geometry.size(for: state, auraWidth: machine.auraWidth)
+        let surface = geometry.size(for: state)
         // Exactly the black shape: no canvas, no gap above an island, no flared corners.
         let flare = geometry.topRadius(for: state)
         container.hoverRect = CGRect(x: (size.width - surface.width) / 2, y: geometry.topGap,

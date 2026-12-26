@@ -6,7 +6,6 @@ import ApplicationServices
 final class CampoDockingService {
     struct Dock: Equatable {
         let displayID: CGDirectDisplayID
-        let width: CGFloat
         /// Classic Spotlight is a plain search field, so only Siri gets the aura.
         let showsAura: Bool
     }
@@ -25,8 +24,6 @@ final class CampoDockingService {
     private var dock: Dock?
     private var dockedPID: pid_t?
     private var phase = Phase.closed
-    /// Last real panel width, used while the next one is still opening.
-    private var panelWidth: CGFloat = 520
 
     func start() {
         guard workspaceTokens.isEmpty, AXIsProcessTrusted() else { return }
@@ -92,10 +89,9 @@ final class CampoDockingService {
         case .closed, .closing:
             update(nil, pid: nil)
         case .opening:
-            update(Dock(displayID: displayID, width: panelWidth, showsAura: showsAura), pid: pid)
+            update(Dock(displayID: displayID, showsAura: showsAura), pid: pid)
         case .open:
-            panelWidth = size.width
-            update(Dock(displayID: displayID, width: size.width, showsAura: showsAura), pid: pid)
+            update(Dock(displayID: displayID, showsAura: showsAura), pid: pid)
             let target = Self.dockedOrigin(panel: size, display: display, surfaceBottom: surfaceBottom?(displayID) ?? 0)
             if hypot(origin.x - target.x, origin.y - target.y) > 1 { window.move(to: target) }
         }

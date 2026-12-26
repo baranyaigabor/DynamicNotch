@@ -46,11 +46,13 @@ struct NotchGeometry: Equatable {
     /// Space the content has to leave free for the camera housing.
     var cameraWidth: CGFloat { mode == .notch ? restingSize.width : 44 }
     var bubbleSize: CGFloat { barHeight }
+    func bubbleWidth(for activity: Activity) -> CGFloat { bubbleSize }
 
-    func size(for state: NotchState, auraWidth: CGFloat = 0) -> CGSize {
+    func size(for state: NotchState) -> CGSize {
+        if state.isAtRest { return restingSize }
         let flare = 2 * topRadius(for: state)
         switch state {
-        case .idle:
+        case .idle, .siriAura:
             return restingSize
         case .compact(let activity), .split(let activity, _):
             return CGSize(width: cameraWidth + 2 * Self.wing(for: activity) + flare, height: barHeight)
@@ -58,9 +60,6 @@ struct NotchGeometry: Equatable {
             return CGSize(width: cameraWidth + 2 * 120 + flare, height: barHeight)
         case .expanded:
             return CGSize(width: min(680, screenFrame.width - 40), height: headerHeight + Self.contentHeight)
-        case .siriAura:
-            let width = max(auraWidth, cameraWidth + 120)
-            return CGSize(width: min(width, screenFrame.width - 40), height: barHeight + 6)
         }
     }
 
@@ -75,40 +74,39 @@ struct NotchGeometry: Equatable {
     }
 
     func topRadius(for state: NotchState) -> CGFloat {
-        guard mode == .notch else { return 0 }
+        guard mode == .notch, !state.isAtRest else { return 0 }
         switch state {
-        case .idle: return 0
         case .expanded: return 14
         default: return 6
         }
     }
 
     func bottomRadius(for state: NotchState) -> CGFloat {
-        switch (mode, state) {
+        if state.isAtRest { return mode == .notch ? 10 : restingSize.height / 2 }
+        return switch (mode, state) {
         case (.island, .expanded): 30
         case (.island, _): barHeight / 2
         case (.notch, .expanded): 26
-        case (.notch, .idle): 10
         case (.notch, _): 13
         }
     }
 
     /// Room around the surface for the spring's overshoot, the bubble and the glow.
     func canvasPadding(for state: NotchState) -> CGSize {
-        switch state {
+        if let detached = state.detached { return CGSize(width: Self.bubbleGap + bubbleWidth(for: detached) + 10, height: 8) }
+        return switch state {
         case .idle: CGSize(width: 0, height: 0)
-        case .split: CGSize(width: Self.bubbleGap + bubbleSize + 10, height: 8)
-        case .compact, .hud: CGSize(width: 10, height: 8)
+        case .compact, .split, .hud: CGSize(width: 10, height: 8)
         case .expanded, .siriAura: CGSize(width: 24, height: 24)
         }
     }
 
-    func windowSize(for state: NotchState, auraWidth: CGFloat = 0) -> CGSize {
-        let size = size(for: state, auraWidth: auraWidth), pad = canvasPadding(for: state)
+    func windowSize(for state: NotchState) -> CGSize {
+        let size = size(for: state), pad = canvasPadding(for: state)
         return CGSize(width: size.width + 2 * pad.width, height: size.height + topGap + pad.height)
     }
 
-    /// Large enough for every state, including the widest docked panel.
+    /// Large enough for every state.
     var canvasSize: CGSize {
         CGSize(width: screenFrame.width, height: windowSize(for: .expanded(tab: .home)).height)
     }

@@ -22,13 +22,27 @@ enum NotchState: Equatable {
     case siriAura
 
     var isExpanded: Bool { if case .expanded = self { true } else { false } }
+
+    /// What floats next to the surface.
+    var detached: Activity? {
+        switch self {
+        case .split(_, let secondary): secondary
+        default: nil
+        }
+    }
+    /// The surface has exactly the shape of the camera housing.
+    var isAtRest: Bool {
+        switch self {
+        case .idle, .siriAura: true
+        default: false
+        }
+    }
 }
 
 /// One per display. Inputs go in, `resolve` picks the single visible state.
 @MainActor @Observable
 final class NotchStateMachine {
     private(set) var state: NotchState = .idle
-    private(set) var auraWidth: CGFloat = 0
     private(set) var showsAura = true
     var geometry: NotchGeometry
     var lastTab: NotchTab = .home
@@ -62,7 +76,7 @@ final class NotchStateMachine {
 
     static var closing: Animation { .spring(response: 0.22, dampingFraction: 1) }
 
-    var size: CGSize { geometry.size(for: state, auraWidth: auraWidth) }
+    var size: CGSize { geometry.size(for: state) }
 
     func expand(_ tab: NotchTab? = nil) {
         let rings = activities.contains(where: \.isRinging)
@@ -97,16 +111,11 @@ final class NotchStateMachine {
         }
     }
 
-    func dock(width: CGFloat, aura: Bool) {
+    func dock(aura: Bool) {
         docked = true
         expandedTab = nil
         hud = nil
         showsAura = aura
-        if auraWidth != width, state == .siriAura {
-            withAnimation(Self.animation) { auraWidth = width }
-            willTransition?(.siriAura)
-        }
-        auraWidth = width
         refresh()
     }
 
