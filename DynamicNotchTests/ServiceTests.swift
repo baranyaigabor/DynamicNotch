@@ -109,8 +109,10 @@ struct PersistenceTests {
         #expect(!settings.menuBarBridge && settings.hoverDelay == 0.18)
         settings.theme = .pureBlack
         settings.hoverDelay = 0.3
+        #expect(settings.shelfOrder == .oldestFirst)
+        settings.shelfOrder = .newestFirst
         let reloaded = AppSettings(defaults: store)
-        #expect(reloaded.theme == .pureBlack && reloaded.hoverDelay == 0.3)
+        #expect(reloaded.theme == .pureBlack && reloaded.hoverDelay == 0.3 && reloaded.shelfOrder == .newestFirst)
     }
 
     @Test func settingsAcceptStringValues() {

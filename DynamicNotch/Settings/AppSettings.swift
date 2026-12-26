@@ -24,6 +24,13 @@ enum ExternalStyle: String, CaseIterable, Identifiable {
     var title: String { self == .island ? "Floating island" : "Notch" }
 }
 
+/// Which file of the shelf is on the left.
+enum ShelfOrder: String, CaseIterable, Identifiable {
+    case oldestFirst, newestFirst
+    var id: Self { self }
+    var title: String { self == .oldestFirst ? "Added first" : "Added last" }
+}
+
 /// UserDefaults-backed preferences. `onChange` lets the app start or stop modules.
 @MainActor @Observable
 final class AppSettings {
@@ -52,6 +59,7 @@ final class AppSettings {
     var reminders: Bool { didSet { save(reminders, "reminders") } }
     var microphoneMute: Bool { didSet { save(microphoneMute, "microphoneMute") } }
     var opensOnDrag: Bool { didSet { save(opensOnDrag, "opensOnDrag") } }
+    var shelfOrder: ShelfOrder { didSet { save(shelfOrder.rawValue, "shelfOrder") } }
     var privacyIndicators: Bool { didSet { save(privacyIndicators, "privacyIndicators") } }
     var screenIndicator: Bool { didSet { save(screenIndicator, "screenIndicator") } }
     var downloads: Bool { didSet { save(downloads, "downloads") } }
@@ -87,6 +95,7 @@ final class AppSettings {
         reminders = flag("reminders")
         microphoneMute = flag("microphoneMute")
         opensOnDrag = flag("opensOnDrag")
+        shelfOrder = choice("shelfOrder", .oldestFirst)
         privacyIndicators = flag("privacyIndicators")
         screenIndicator = flag("screenIndicator")
         downloads = flag("downloads")
