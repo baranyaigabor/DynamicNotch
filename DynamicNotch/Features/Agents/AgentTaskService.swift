@@ -170,7 +170,7 @@ final class AgentTaskService {
         task.nextRun = switch task.schedule {
         case .now: date
         case .once(let when): when
-        case .daily, .weekdays, .weekly: upcoming(task, after: date)
+        case .daily, .days: upcoming(task, after: date)
         }
         tasks.append(task)
         advance()

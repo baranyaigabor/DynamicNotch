@@ -117,7 +117,7 @@ private struct ExpandedView: View {
             ZStack {
                 switch tab {
                 case .home: HomeView(panel: $machine.panel).transition(IslandTransition())
-                case .agents: AgentsView().transition(IslandTransition())
+                case .agents: AgentsView(ownsSwipes: $machine.ownsSwipes).transition(IslandTransition())
                 case .reminders: RemindersView().transition(IslandTransition())
                 case .shelf: ShelfView().transition(IslandTransition())
                 }
@@ -125,6 +125,7 @@ private struct ExpandedView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
         }
+        .focusEffectDisabled()
         .onAppear { Haptics.prepareWheels() }
         .onDisappear { Haptics.releaseWheels() }
     }
@@ -163,6 +164,8 @@ private struct ExpandedView: View {
                 .background(.white.opacity(active ? 0.16 : 0), in: .capsule)
         }
         .buttonStyle(IslandButtonStyle(cornerRadius: 12))
+        // Otherwise the first one gets the keyboard, and its blue ring, as soon as a text field was used.
+        .focusable(false)
         .accessibilityLabel(label)
         .help(label)
     }

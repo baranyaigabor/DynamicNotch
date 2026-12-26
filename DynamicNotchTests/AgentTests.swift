@@ -38,12 +38,12 @@ struct AgentScheduleTests {
 
     @Test func weekdaysSkipTheWeekend() {
         // 26 December 2026 is a Saturday.
-        let next = AgentTask.Schedule.weekdays(hour: 9, minute: 0).nextRun(after: date(2026, 12, 26, 1), calendar: calendar())
+        let next = AgentTask.Schedule.days(AgentTask.Schedule.workweek, hour: 9, minute: 0).nextRun(after: date(2026, 12, 26, 1), calendar: calendar())
         #expect(next == date(2026, 12, 28, 9))
     }
 
     @Test func weeklyWaitsForItsDay() {
-        let friday = AgentTask.Schedule.weekly(weekday: 6, hour: 17, minute: 15)
+        let friday = AgentTask.Schedule.days([6], hour: 17, minute: 15)
         #expect(friday.nextRun(after: date(2026, 12, 26), calendar: calendar()) == date(2027, 1, 1, 17, 15))
         #expect(friday.nextRun(after: date(2027, 1, 1, 17, 15), calendar: calendar()) == date(2027, 1, 8, 17, 15))
     }
@@ -67,15 +67,32 @@ struct AgentScheduleSummaryTests {
     }
 
     @Test func saysWhenTheTaskReallyRuns() {
-        #expect(parts(.weekly(weekday: 7, hour: 20, minute: 0)).primary.hasPrefix("Every Saturday at "))
-        #expect(parts(.weekly(weekday: 7, hour: 20, minute: 0)).secondary == "next in 5 hours")
+        #expect(parts(.days([7], hour: 20, minute: 0)).primary.hasPrefix("Every Saturday at "))
+        #expect(parts(.days([7], hour: 20, minute: 0)).secondary == "next in 5 hours")
         // Already over today, so a week from now.
-        #expect(parts(.weekly(weekday: 7, hour: 14, minute: 0)).secondary == "next in 7 days")
+        #expect(parts(.days([7], hour: 14, minute: 0)).secondary == "next in 7 days")
         #expect(parts(.daily(hour: 15, minute: 0)).secondary == "next in 9 min")
         // Saturday's next weekday is Monday.
-        #expect(parts(.weekdays(hour: 14, minute: 51)).secondary == "next in 2 days")
+        #expect(parts(.days(AgentTask.Schedule.workweek, hour: 14, minute: 51)).secondary == "next in 2 days")
         #expect(parts(.once(date(2026, 12, 27, 9))).primary.hasPrefix("Tomorrow at "))
         #expect(parts(.once(date(2026, 12, 26, 14))).primary == "That time has passed")
+    }
+
+    @Test func namesTheChosenDays() {
+        #expect(parts(.days([1, 3, 4], hour: 20, minute: 0)).primary.hasPrefix("Tue, Wed, Sun at ") || parts(.days([1, 3, 4], hour: 20, minute: 0)).primary.hasPrefix("Sun, Tue, Wed at "))
+        #expect(parts(.days([1, 3, 4], hour: 20, minute: 0)).secondary == "next in 1 day")
+        #expect(parts(.days(AgentTask.Schedule.workweek, hour: 9, minute: 0)).primary.hasPrefix("Weekdays at "))
+        #expect(parts(.days([1, 7], hour: 9, minute: 0)).primary.hasPrefix("Weekends at "))
+        #expect(parts(.days([], hour: 9, minute: 0)).primary == "Choose at least one day")
+    }
+
+    @Test func readsSchedulesOfEarlierVersions() throws {
+        func read(_ json: String) throws -> AgentTask.Schedule { try JSONDecoder().decode(AgentTask.Schedule.self, from: Data(json.utf8)) }
+        #expect(try read(#"{"weekly":{"weekday":7,"hour":20,"minute":5}}"#) == .days([7], hour: 20, minute: 5))
+        #expect(try read(#"{"weekdays":{"hour":8,"minute":30}}"#) == .days([2, 3, 4, 5, 6], hour: 8, minute: 30))
+        for schedule in [AgentTask.Schedule.now, .once(now), .daily(hour: 9, minute: 0), .days([1, 3], hour: 9, minute: 0)] {
+            #expect(try JSONDecoder().decode(AgentTask.Schedule.self, from: JSONEncoder().encode(schedule)) == schedule)
+        }
     }
 
     @Test(arguments: AppSymbol.all) func theAppsOwnSymbolsExistAndTakeATint(name: String) throws {
@@ -460,7 +477,7 @@ struct AgentStoreTests {
         defer { fixture.remove() }
         let store = fixture.store
         #expect(store.load().isEmpty)
-        let task = AgentTask(prompt: "Hello", provider: .codex, schedule: .weekly(weekday: 2, hour: 8, minute: 0), folder: fixture.root)
+        let task = AgentTask(prompt: "Hello", provider: .codex, schedule: .days([2], hour: 8, minute: 0), folder: fixture.root)
         store.save([task])
         #expect(store.load() == [task])
         func mode(_ url: URL) throws -> Int? { try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int }
@@ -692,7 +709,7 @@ struct AgentTaskServiceTests {
 
     @Test func runningARepeatingTaskEarlyKeepsItsSchedule() async throws {
         try await withService { service, fixture in
-            let weekly = task("weekly", schedule: .weekly(weekday: 2, hour: 8, minute: 0))
+            let weekly = task("weekly", schedule: .days([2], hour: 8, minute: 0))
             service.add(weekly)
             let scheduled = try #require(find(service, weekly).nextRun)
             #expect(scheduled > .now && fixture.runs.isEmpty)

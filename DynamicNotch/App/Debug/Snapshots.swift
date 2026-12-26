@@ -11,6 +11,7 @@ enum Snapshots {
         let only = UserDefaults.standard.string(forKey: "only")
         if only == nil { settings(to: folder); wheel(to: folder) }
         if only == nil || only == "timer" { timerWheels(to: folder) }
+        if only == nil || only == "swipe" { scheduleWheel() }
         if UserDefaults.standard.bool(forKey: "quick") { return }
         let services = AppServices.preview()
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
@@ -129,6 +130,35 @@ enum Snapshots {
         window.orderOut(nil)
     }
 
+    /// Turns the wheel of the schedule panel forward and then back past today, where it has to stop.
+    static func scheduleWheel() {
+        final class Model { var day = Calendar.current.startOfDay(for: .now) }
+        let model = Model(), today = model.day
+        let wheel = DayWheel(day: Binding(get: { model.day }, set: { model.day = $0 }), today: today, startsToday: true).environment(AppServices.preview())
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 290, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: wheel)
+        window.orderFrontRegardless()
+        func wait(_ seconds: Double) { RunLoop.main.run(until: .now + seconds) }
+        func find(_ view: NSView) -> NSScrollView? { (view as? NSScrollView) ?? view.subviews.lazy.compactMap(find).first }
+        wait(1)
+        guard let scroll = window.contentView.flatMap(find) else { return print("SCHEDULE no scroll view") }
+        let cell = (scroll.documentView?.frame.width ?? 0) / 73_001
+        func state() -> String {
+            "day \(DayIndex.index(of: model.day) - DayIndex.index(of: today)) middle \(Int((scroll.contentView.bounds.midX / cell).rounded(.down)) - 36_500)"
+        }
+        func jump(_ cells: Double) {
+            scroll.contentView.scroll(to: CGPoint(x: scroll.contentView.bounds.minX + cells * cell, y: 0))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            wait(0.2)
+        }
+        jump(3); print("SCHEDULE 3 days on:", state())
+        jump(-7); print("SCHEDULE 7 days back:", state())
+        wait(1); print("SCHEDULE at rest:", state())
+        jump(2); print("SCHEDULE 2 days on again:", state())
+        window.orderOut(nil)
+    }
+
     /// Turns the real scroll views of the timer picker, then starts what they show.
     static func timerWheels(to folder: URL) {
         let services = AppServices.preview(), machine = NotchStateMachine(geometry: NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), restingSize: CGSize(width: 185, height: 32)))
@@ -200,7 +230,7 @@ enum Snapshots {
         AgentsView.showsSchedule = true
         defer { AgentsView.showsSchedule = false; draft.schedule = .now }
         for (name, schedule) in [("now", AgentTask.Schedule.now), ("once", .once(tomorrow.addingTimeInterval(9 * 3600))), ("daily", .daily(hour: 9, minute: 0)),
-                                 ("weekdays", .weekdays(hour: 8, minute: 30)), ("weekly", .weekly(weekday: 7, hour: 20, minute: 0)), ("past", .once(.now - 3600))] {
+                                 ("weekly", .days([3, 4, 1], hour: 20, minute: 0)), ("noday", .days([], hour: 20, minute: 0)), ("past", .once(.now - 3600))] {
             draft.schedule = schedule
             shot("notch-schedule-\(name)", geometry, services, folder) { $0.expand(.agents) }
         }
@@ -234,7 +264,7 @@ extension AppServices {
         ])
         services.agents.loadPreview([
             AgentTask(prompt: "Compare the three cheapest flights to Lisbon", provider: .codex, status: .running, startedAt: .now - 42),
-            AgentTask(prompt: "Summarize today's Swift news", provider: .claude, schedule: .weekdays(hour: 8, minute: 30), nextRun: day.addingTimeInterval(32.5 * 3600)),
+            AgentTask(prompt: "Summarize today's Swift news", provider: .claude, schedule: .days(AgentTask.Schedule.workweek, hour: 8, minute: 30), nextRun: day.addingTimeInterval(32.5 * 3600)),
             AgentTask(prompt: "Check my site for broken links", provider: .claude, status: .done, finishedAt: .now - 900,
                       result: "All 48 links work. Two of them redirect: /docs and /blog. Update them to save visitors a round trip.", isUnread: true),
             AgentTask(prompt: "Update the changelog", provider: .codex, status: .failed, finishedAt: .now - 7200, result: "Codex is signed out."),

@@ -29,9 +29,26 @@ struct AgentTask: Identifiable, Codable, Equatable, Sendable {
         case now
         case once(Date)
         case daily(hour: Int, minute: Int)
-        case weekdays(hour: Int, minute: Int)
-        /// 1 is Sunday, as in `Calendar`.
-        case weekly(weekday: Int, hour: Int, minute: Int)
+        /// On these days of the week. 1 is Sunday, as in `Calendar`.
+        case days(Set<Int>, hour: Int, minute: Int)
+
+        /// Also reads what earlier versions saved, which had one day or Monday to Friday.
+        init(from decoder: Decoder) throws {
+            enum Saved: Decodable {
+                case now, once(Date), daily(hour: Int, minute: Int), days(Set<Int>, hour: Int, minute: Int)
+                case weekdays(hour: Int, minute: Int), weekly(weekday: Int, hour: Int, minute: Int)
+            }
+            self = switch try Saved(from: decoder) {
+            case .now: .now
+            case .once(let date): .once(date)
+            case .daily(let hour, let minute): .daily(hour: hour, minute: minute)
+            case .days(let days, let hour, let minute): .days(days, hour: hour, minute: minute)
+            case .weekdays(let hour, let minute): .days(Self.workweek, hour: hour, minute: minute)
+            case .weekly(let weekday, let hour, let minute): .days([weekday], hour: hour, minute: minute)
+            }
+        }
+
+        static let workweek: Set<Int> = [2, 3, 4, 5, 6]
     }
 
     enum Status: String, Codable, Sendable { case waiting, running, done, failed, stopped }
@@ -65,7 +82,7 @@ struct AgentTask: Identifiable, Codable, Equatable, Sendable {
     var repeats: Bool {
         switch schedule {
         case .now, .once: false
-        case .daily, .weekdays, .weekly: true
+        case .daily, .days: true
         }
     }
 }

@@ -25,17 +25,25 @@ struct DayWheel: View {
     /// Set while an animation runs, so the days it passes are not selected one by one.
     @State private var target: Int?
     @State private var isSettled = false
+    /// The day under the middle while it is before `first`, where nothing can be selected.
+    @State private var overshoot: Int?
+    @State private var isTouched = false
+    @Binding private var day: Date
+    private let today: Date
     private let days: ClosedRange<Int>
+    /// Earlier days are dimmed, and the wheel springs back from them.
+    private let first: Int?
 
     private static let visibleDays = 7
     /// A century each way, which no swipe reaches.
     private static let reach = 36_500
 
-    private var calendar: CalendarService { services.calendar }
-
-    init(today: Date) {
-        let index = DayIndex.index(of: today)
-        days = (index - Self.reach)...(index + Self.reach)
+    init(day: Binding<Date>, today: Date, startsToday: Bool = false) {
+        let now = DayIndex.index(of: today), index = DayIndex.index(of: day.wrappedValue)
+        _day = day
+        self.today = today
+        first = startsToday ? now : nil
+        days = (now - Self.reach)...(now + Self.reach)
         _centered = State(initialValue: index)
         _position = State(initialValue: ScrollPosition(id: index, anchor: .center))
     }
@@ -60,11 +68,19 @@ struct DayWheel: View {
                 return cell > 0 ? first + Int((geometry.visibleRect.midX / cell).rounded(.down)) : nil
             } action: { _, index in
                 guard isSettled, let index, days.contains(index) else { return }
+                if let first, index < first {
+                    overshoot = index
+                    if target == nil, centered != first { select(first) }
+                    return
+                }
+                overshoot = nil
                 if let target { if index == target { self.target = nil } } else if index != centered { select(index) }
             }
             .onScrollPhaseChange { _, phase in
                 // A finger on the trackpad takes over from any running animation.
                 if phase == .interacting || phase == .idle { target = nil }
+                isTouched = phase == .interacting || phase == .tracking
+                if phase == .idle { springBack() }
             }
             .mask {
                 LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
@@ -81,14 +97,27 @@ struct DayWheel: View {
             try? await Task.sleep(for: .milliseconds(200))
             isSettled = true
         }
+        // A mouse wheel may stop here without reporting that it did.
+        .task(id: overshoot) {
+            guard overshoot != nil else { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            if !Task.isCancelled, !isTouched { springBack() }
+        }
         // Changes from outside, such as midnight or the return to today.
-        .onChange(of: calendar.selectedDay) { _, day in
+        .onChange(of: day) { _, day in
             let index = DayIndex.index(of: day)
             if index != centered { move(to: index) }
         }
     }
 
-    private func move(to index: Int) {
+    private func springBack() {
+        guard overshoot != nil, let first else { return }
+        target = first
+        withAnimation(.smooth(duration: 0.35)) { position.scrollTo(id: first, anchor: .center) }
+    }
+
+    private func move(to wanted: Int) {
+        let index = max(wanted, first ?? wanted)
         guard index != centered, days.contains(index) else { return }
         target = index
         select(index)
@@ -97,14 +126,15 @@ struct DayWheel: View {
 
     private func select(_ index: Int) {
         centered = index
-        let day = DayIndex.date(at: index)
-        guard day != calendar.selectedDay else { return }
+        let new = DayIndex.date(at: index)
+        guard new != day else { return }
         Haptics.detent(services.settings)
-        calendar.selectedDay = day
+        day = new
     }
 
     private func cell(_ index: Int) -> some View {
-        let day = DayIndex.date(at: index), isToday = day == calendar.today, isSelected = index == centered
+        let day = DayIndex.date(at: index), isToday = day == today, isSelected = index == centered
+        let isOver = first.map { index < $0 } ?? false
         // The colors of Apple's Calendar: today is red, any other selected day white.
         let number: Color = isSelected ? (isToday ? .white : .black) : isToday ? .red : Calendar.current.isDateInWeekend(day) ? .secondary : .primary
         return Button { move(to: index) } label: {
@@ -123,6 +153,8 @@ struct DayWheel: View {
             .animation(.easeOut(duration: 0.18), value: isSelected)
         }
         .buttonStyle(.plain)
+        .disabled(isOver)
+        .opacity(isOver ? 0.35 : 1)
         .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -133,6 +165,8 @@ struct DayWheel: View {
                 .frame(width: 16, height: 34).contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .disabled(offset < 0 && centered == first)
+        .opacity(offset < 0 && centered == first ? 0.3 : 1)
         .accessibilityLabel(label)
     }
 }

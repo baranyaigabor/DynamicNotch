@@ -7,8 +7,7 @@ extension AgentTask.Schedule {
         case .now: nil
         case .once(let when): when > date ? when : nil
         case .daily(let hour, let minute): Self.next(after: date, hour, minute, calendar) { _ in true }
-        case .weekdays(let hour, let minute): Self.next(after: date, hour, minute, calendar) { (2...6).contains($0) }
-        case .weekly(let weekday, let hour, let minute): Self.next(after: date, hour, minute, calendar) { $0 == weekday }
+        case .days(let days, let hour, let minute): Self.next(after: date, hour, minute, calendar, matching: days.contains)
         }
     }
 
