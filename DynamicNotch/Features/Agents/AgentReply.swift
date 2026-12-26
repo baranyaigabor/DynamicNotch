@@ -10,15 +10,14 @@ struct AgentReply: Equatable, Sendable {
 extension AgentReply {
     init(provider: AgentProvider, output: AgentRunOutput) {
         if output.timedOut {
-            self.init(text: "\(provider.title) took too long and was stopped.\(provider.leftover)", failed: true)
+            self.init(text: "\(provider.title) took too long and was stopped.", failed: true)
         } else if output.overflowed {
-            self.init(text: "\(provider.title) produced too much output and was stopped.\(provider.leftover)", failed: true)
+            self.init(text: "\(provider.title) produced too much output and was stopped.", failed: true)
         } else {
             self = switch provider {
             case .claude: Self.claude(output)
             case .codex: Self.codex(output)
-            case .antigravity: Self.antigravity(output)
-            case .t3code: Self.t3code(output)
+            case .antigravity, .t3code: Self.fallback(provider, output)
             }
         }
     }
@@ -56,25 +55,6 @@ extension AgentReply {
         return fallback(.codex, output)
     }
 
-    private static func antigravity(_ output: AgentRunOutput) -> AgentReply {
-        guard let result = records(output.stdout).last(where: { $0["event"] as? String == "result" })?["result"] as? Record else {
-            return fallback(.antigravity, output)
-        }
-        if result["status"] as? String == "SUCCESS" { return success(.antigravity, result["response"] as? String) }
-        return failure(.antigravity, result["error"] as? String ?? "The run ended with status \(result["status"] as? String ?? "unknown").")
-    }
-
-    private static func t3code(_ output: AgentRunOutput) -> AgentReply {
-        guard let thread = records(output.stdout).last(where: { $0["status"] is String }), let status = thread["status"] as? String else {
-            return fallback(.t3code, output)
-        }
-        switch status {
-        case "completed": return success(.t3code, thread["reply"] as? String)
-        case "waiting": return AgentReply(text: "T3 Code is waiting for your answer. Open the thread in T3 Code to respond.", failed: true)
-        default: return failure(.t3code, thread["error"] as? String ?? "The thread ended with status \(status).")
-        }
-    }
-
     private static func success(_ provider: AgentProvider, _ text: String?) -> AgentReply {
         let answer = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return AgentReply(text: answer.isEmpty ? "\(provider.title) finished without a reply." : answer)
@@ -103,12 +83,6 @@ extension AgentReply {
         func mentions(_ phrases: [String]) -> Bool { phrases.contains { lower.contains($0) } }
         func code(_ number: Int) -> Bool { status == number || lower.range(of: "\\b\(number)\\b", options: .regularExpression) != nil }
 
-        if provider == .t3code, mentions(["no running t3 code server", "could not reach the t3 code server"]) {
-            return AgentReply(text: "T3 Code is not running. Open it and run the task again.", failed: true)
-        }
-        if provider == .t3code, mentions(["no t3 code project matches"]) {
-            return AgentReply(text: "This folder is not a T3 Code project. Add it in T3 Code first.", failed: true)
-        }
         if status == 401 || mentions(["not logged in", "please run /login", "not signed in", "please sign in", "unauthorized", "authentication_error",
                                   "authentication failed", "invalid api key", "incorrect api key", "login required", "token expired", "token has expired"]) {
             return AgentReply(text: "\(provider.title) is signed out. \(provider.signInHint)", failed: true, signedOut: true)

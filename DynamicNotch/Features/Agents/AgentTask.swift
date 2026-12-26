@@ -14,7 +14,14 @@ enum AgentProvider: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum AgentAvailability: Equatable, Sendable { case checking, ready, missing, signedOut }
+enum AgentAvailability: Equatable, Sendable {
+    /// `missing`: neither the app nor the command line tool is there, so it is not offered at all.
+    case checking, ready, missing, signedOut
+    /// The app is installed, but not the command line tool that runs tasks.
+    case needsCLI
+    /// Something else sits where the tool should be.
+    case unofficial
+}
 
 struct AgentTask: Identifiable, Codable, Equatable, Sendable {
     /// Hours and minutes are local wall clock time, so a daily task keeps its hour across time zones and DST.
@@ -53,8 +60,7 @@ struct AgentTask: Identifiable, Codable, Equatable, Sendable {
     var lastRunFailed: Bool?
 
     /// A task sees its folder or the web, never both, so an injected web page cannot carry files away.
-    /// A tool that decides for itself may have both.
-    var usesWeb: Bool { folder == nil || provider.controlsPermissions }
+    var usesWeb: Bool { folder == nil }
 
     var repeats: Bool {
         switch schedule {

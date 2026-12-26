@@ -92,8 +92,8 @@ private struct ActivityTrailing: View {
             WaveformView(isPlaying: !activity.isPaused && !services.power.isSuspended, isLowPower: services.power.isLowPower)
                 .frame(width: 21, height: 16)
                 .accessibilityHidden(true)
-        case .muted: MicMuteTrailing()
         case .camera, .microphone: EmptyView()
+        case .muted: MicMuteTrailing()
         case .recording, .agent:
             if let start = activity.startedAt { Text(start, style: .timer).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         case .timer:

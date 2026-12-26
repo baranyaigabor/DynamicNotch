@@ -86,7 +86,7 @@ final class AgentTaskService {
         observers = []
         for run in runs.values where !run.abandoned {
             guard let index = index(run.task) else { continue }
-            settle(index, "Stopped because DynamicNotch quit or the Agents tab was turned off.\(tasks[index].provider.leftover)",
+            settle(index, "Stopped because DynamicNotch quit or the Agents tab was turned off.",
                    status: .stopped, failed: true)
         }
         AgentProcess.shutDown(processes)
@@ -113,15 +113,23 @@ final class AgentTaskService {
         for provider in AgentProvider.allCases {
             customPaths[provider] = tools.customPath(for: provider)
             executables[provider] = tools.executable(for: provider)
+            if provider.opensApp {
+                availability[provider] = tools.app(for: provider) == nil ? .missing : .ready
+                continue
+            }
             guard let executable = executables[provider] else {
-                availability[provider] = .missing
+                availability[provider] = tools.app(for: provider) == nil ? .missing : .needsCLI
+                continue
+            }
+            guard tools.isOfficial(executable, for: provider) else {
+                availability[provider] = .unofficial
                 continue
             }
             guard let probe = statusCheck(provider, executable) else {
                 availability[provider] = .ready
                 continue
             }
-            if availability[provider] == nil || availability[provider] == .missing { availability[provider] = .checking }
+            if availability[provider] != .ready, availability[provider] != .signedOut { availability[provider] = .checking }
             probes[ObjectIdentifier(probe)] = probe
             pending.append((provider, probe))
         }
@@ -183,8 +191,8 @@ final class AgentTaskService {
         guard let index = index(id) else { return }
         let task = tasks[index]
         if abandon(id) {
-            // A repeating task keeps its last answer, unless there is something to warn about.
-            let text = task.repeats && task.provider.leftover.isEmpty ? task.result : "Stopped.\(task.provider.leftover)"
+            // A repeating task keeps its last answer.
+            let text = task.repeats ? task.result : "Stopped."
             settle(index, text, status: .stopped, failed: false)
             tasks[index].isUnread = false
         } else if task.status == .waiting {
@@ -203,10 +211,7 @@ final class AgentTaskService {
     }
 
     func remove(_ id: AgentTask.ID) {
-        // The task and its result are gone, so this is the only place left to say it.
-        if abandon(id), let leftover = tasks.first(where: { $0.id == id })?.provider.leftover, !leftover.isEmpty {
-            problem = "The task was removed.\(leftover)"
-        }
+        _ = abandon(id)
         tasks.removeAll { $0.id == id }
         advance()
     }
@@ -239,17 +244,20 @@ final class AgentTaskService {
     private func launch(_ index: Int) {
         let task = tasks[index], provider = task.provider
         func refuse(_ reason: String) { self.refuse(task.id, reason) }
+        if provider.opensApp { return refuse("\(provider.title) tasks are not run from here. Send this one from the app.") }
         guard let executable = tools.executable(for: provider) else {
-            availability[provider] = .missing
+            availability[provider] = tools.app(for: provider) == nil ? .missing : .needsCLI
             return refuse("\(provider.title) is not installed. Choose its location in Settings.")
+        }
+        guard tools.isOfficial(executable, for: provider) else {
+            availability[provider] = .unofficial
+            return refuse("\(executable.lastPathComponent) is not the program published by the makers of \(provider.title), so it was not started.")
         }
         var isFolder: ObjCBool = false
         if let folder = task.folder {
             guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
                 return refuse("The folder “\(folder.lastPathComponent)” no longer exists.")
             }
-        } else if provider.requiresFolder {
-            return refuse("\(provider.title) works inside a project. Choose a folder for this task.")
         }
         // Marked and saved before anything starts, so that a crash or a full disk can never make it run twice.
         tasks[index].status = .running
@@ -470,7 +478,7 @@ final class AgentTaskService {
         loaded = true
         tasks = store?.load() ?? []
         for (index, task) in tasks.enumerated() where task.status == .running {
-            settle(index, "DynamicNotch quit unexpectedly while this task was running, so it may have gone on without it. It was not run again.\(task.provider.leftover)",
+            settle(index, "DynamicNotch quit unexpectedly while this task was running, so it may have gone on without it. It was not run again.",
                    status: .failed, failed: true)
         }
         tasks = sorted()

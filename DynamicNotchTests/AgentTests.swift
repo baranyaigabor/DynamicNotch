@@ -77,7 +77,7 @@ struct AgentCommandTests {
         arguments.firstIndex(of: flag).map { arguments[$0 + 1] }
     }
 
-    @Test(arguments: AgentProvider.allCases, [false, true]) func thePromptOnlyTravelsThroughStandardInput(provider: AgentProvider, mayEdit: Bool) {
+    @Test(arguments: AgentProvider.allCases.filter { !$0.opensApp }, [false, true]) func thePromptOnlyTravelsThroughStandardInput(provider: AgentProvider, mayEdit: Bool) {
         let command = command(provider, mayEdit: mayEdit)
         #expect(!command.arguments.contains { $0.contains("dangerously") || $0.contains("bypass") || $0 == "danger-full-access" })
         #expect(String(decoding: command.input, as: UTF8.self).contains(hostile))
@@ -203,42 +203,19 @@ struct AgentCommandTests {
         #expect(CodexSandbox().profile != CodexSandbox().profile)
     }
 
-    @Test(arguments: [false, true], [false, true]) func antigravityDeniesWhatTheTaskMustNotReach(web: Bool, mayEdit: Bool) throws {
-        let arguments = command(.antigravity, mayEdit: mayEdit, web: web).arguments
-        let edits = mayEdit && !web
-        #expect(value(after: "--mode", in: arguments) == (edits ? "accept-edits" : "plan"))
-        #expect(arguments.contains("--sandbox") && arguments.contains("--no-server"))
-        // With slash commands off, the CLI silently ignores --mode.
-        #expect(!arguments.contains("--disable-slash-commands"))
-        let json = try #require(value(after: "--settings", in: arguments))
-        let settings = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
-        #expect(settings["toolPermission"] as? String == (edits ? "request-review" : "strict"))
-        #expect(settings["allowNonWorkspaceAccess"] as? Bool == false)
-        let deny = Set((settings["permissions"] as? [String: Any])?["deny"] as? [String] ?? [])
-        #expect(deny == Set(["command(*)", "mcp(*)"] + (web ? ["read_file(*)", "write_file(*)"] : ["read_url(*)", "execute_url(*)"])))
+    @Test(arguments: [(AgentProvider.antigravity, "antigravity://open?prompt="), (.t3code, "t3code://new?prompt=")])
+    func theseAreOnlyEverOpenedNeverRun(provider: AgentProvider, link: String) throws {
+        #expect(AgentProvider.allCases.filter(\.opensApp) == [.antigravity, .t3code])
+        #expect(command(provider, mayEdit: true, web: true).arguments.isEmpty && provider.executableNames.isEmpty)
+        let prompt = "1+1 & \"két\" sor\n#cím?x=%20"
+        let url = try #require(AgentLink.url(provider, prompt: prompt))
+        #expect(url.absoluteString.hasPrefix(link + "1%2B1%20%26%20"))
+        #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems == [URLQueryItem(name: "prompt", value: prompt)])
+        #expect(AgentLink.url(.claude, prompt: prompt) == nil)
     }
 
-    @Test func antigravityInputIsOneJSONLine() throws {
-        for (prompt, expected) in [("say \"hi\"\nplease", "say \"hi\"\nplease"), ("/logout", "Task: /logout")] {
-            let input = command(.antigravity, mayEdit: false, prompt: prompt).input
-            #expect(input.last == 0x0A && input.dropLast().firstIndex(of: 0x0A) == nil)
-            let json = try #require(JSONSerialization.jsonObject(with: input) as? [String: Any])
-            #expect(json["event"] as? String == "user")
-            #expect((json["message"] as? [String: Any])?["content"] as? String == expected)
-        }
-    }
-
-    @Test func t3CodeStartsAThreadInTheProject() {
-        #expect(command(.t3code, mayEdit: false).arguments == ["thread", "start", "/tmp/project", "-", "--wait", "--json"])
-        #expect(AgentProvider.t3code.requiresFolder && !AgentProvider.codex.requiresFolder)
-    }
-
-    @Test func aTaskSeesFilesOrTheWebUnlessItsToolDecidesForItself() {
-        #expect(AgentProvider.allCases.filter(\.controlsPermissions) == [.antigravity, .t3code])
-        for provider in AgentProvider.allCases {
-            #expect(AgentTask(prompt: "p", provider: provider).usesWeb)
-            #expect(AgentTask(prompt: "p", provider: provider, folder: folder).usesWeb == provider.controlsPermissions)
-        }
+    @Test func aTaskSeesFilesOrTheWeb() {
+        #expect(AgentTask(prompt: "p", provider: .claude).usesWeb && !AgentTask(prompt: "p", provider: .codex, folder: folder).usesWeb)
     }
 }
 
@@ -309,28 +286,9 @@ struct AgentReplyTests {
         #expect(status.signedOut)
     }
 
-    @Test func readsAntigravityStreams() {
-        let done = #"""
-        {"event":"init","init":{}}
-        warning: something
-        {"event":"result","result":{"status":"SUCCESS","response":"ok\n"}}
-        """#
-        #expect(reply(.antigravity, done) == AgentReply(text: "ok"))
-        let failed = reply(.antigravity, #"{"event":"result","result":{"status":"ERROR","response":"","error":"RESOURCE_EXHAUSTED: quota"}}"#, status: 1)
-        #expect(failed.failed && failed.text.contains("usage limit"))
-    }
-
-    @Test func readsT3CodeThreads() {
-        #expect(reply(.t3code, #"{"threadId":"t","status":"completed","reply":"Done.","error":null}"#) == AgentReply(text: "Done."))
-        let waiting = reply(.t3code, #"{"threadId":"t","status":"waiting","reply":null,"error":null}"#, status: 2)
-        #expect(waiting.failed && waiting.text.contains("waiting for your answer"))
-        let closed = reply(.t3code, "", stderr: "No running T3 Code server uses /x/.t3. Start T3 Code, then retry.", status: 1)
-        #expect(closed.failed && closed.text.contains("T3 Code is not running"))
-    }
-
     @Test func limitsAreReportedForTimeAndSize() {
-        let late = AgentReply(provider: .t3code, output: AgentRunOutput(status: 9, timedOut: true))
-        #expect(late.failed && late.text.contains("too long") && late.text.contains("may still be running"))
+        let late = AgentReply(provider: .codex, output: AgentRunOutput(status: 9, timedOut: true))
+        #expect(late.failed && late.text.contains("too long"))
         #expect(AgentReply(provider: .claude, output: AgentRunOutput(status: 9, overflowed: true)).text.contains("too much output"))
     }
 }
@@ -340,7 +298,9 @@ private struct Fixture {
     let root: URL
     let suite = "AgentTests-\(UUID().uuidString)"
     let defaults: UserDefaults
-    var tools: AgentTools { AgentTools(defaults: defaults, home: root.appending(path: "home"), searchesSystem: false) }
+    var tools: AgentTools { AgentTools(defaults: defaults, home: root.appending(path: "home"), searchesSystem: false,
+                                         findApp: { _ in URL(fileURLWithPath: "/Applications/Some.app") },
+                                         checkOfficial: { !FileManager.default.fileExists(atPath: $1.path + ".foreign") || $0.opensApp }) }
     var scratch: URL { root.appending(path: "scratch") }
     var store: AgentStore { AgentStore(url: root.appending(path: "data/tasks.json")) }
 
@@ -436,14 +396,33 @@ struct AgentToolTests {
         #expect(fixture.tools.executable(for: .claude)?.path == standard.path)
     }
 
-    @Test func theAntigravityEditorLauncherIsNotTheCommandLineTool() throws {
+    @MainActor @Test func aToolWithoutItsAppOrCommandIsNotOffered() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
-        let launcher = try fixture.executable("Antigravity.app/Contents/Resources/app/bin/agy", "#!/bin/sh\n")
-        let link = fixture.root.appending(path: "home/.local/bin/agy")
-        try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: launcher)
-        #expect(fixture.tools.executable(for: .antigravity) == nil)
+        var apps: Set<AgentProvider> = []
+        func states() async -> [AgentProvider: AgentAvailability] {
+            let tools = AgentTools(defaults: fixture.defaults, home: fixture.root.appending(path: "home"), searchesSystem: false,
+                                   findApp: { [apps] in apps.contains($0) ? URL(fileURLWithPath: "/Applications/Some.app") : nil }, checkOfficial: { _, _ in true })
+            let service = AgentTaskService(store: fixture.store, tools: tools, scratch: fixture.scratch)
+            await service.refreshAvailability()
+            return service.availability
+        }
+        #expect(await states() == [.claude: .missing, .codex: .missing, .antigravity: .missing, .t3code: .missing])
+        apps = [.claude, .antigravity]
+        #expect(await states() == [.claude: .needsCLI, .codex: .missing, .antigravity: .ready, .t3code: .missing])
+        // The command alone is enough, without the app.
+        try fixture.executable("home/.local/bin/codex", "#!/bin/sh\n")
+        apps = [.t3code]
+        #expect(await states() == [.claude: .missing, .codex: .ready, .antigravity: .missing, .t3code: .ready])
+    }
+
+    @Test func aProgramSignedBySomebodyElseIsNotOfficial() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let wrapper = try fixture.executable("claude", "#!/bin/sh\n")
+        for provider in AgentProvider.allCases {
+            #expect(!provider.isOfficial(wrapper) && !provider.isOfficial(URL(fileURLWithPath: "/bin/ls")))
+        }
     }
 }
 
@@ -595,9 +574,6 @@ struct AgentTaskServiceTests {
 
     @Test func refusesToStartWithoutWhatTheToolNeeds() async throws {
         try await withService { service, fixture in
-            let thread = task("hi", .t3code)
-            service.add(thread)
-            #expect(find(service, thread).status == .failed && find(service, thread).result?.contains("folder") == true)
             let lost = task("hi", folder: fixture.root.appending(path: "gone"))
             service.add(lost)
             #expect(find(service, lost).status == .failed && find(service, lost).result?.contains("folder") == true)
@@ -605,6 +581,24 @@ struct AgentTaskServiceTests {
             let missing = task("hi", .codex)
             service.add(missing)
             #expect(find(service, missing).status == .failed && find(service, missing).result?.contains("not installed") == true)
+            #expect(fixture.runs.isEmpty)
+        }
+    }
+
+    @Test func neverStartsAGoogleAccountOrAForeignProgram() async throws {
+        try await withService { service, fixture in
+            for provider in [AgentProvider.antigravity, .t3code] {
+                let job = task("hi", provider, folder: fixture.root)
+                service.add(job)
+                #expect(find(service, job).status == .failed && find(service, job).result?.contains("not run from here") == true)
+            }
+            let fake = try #require(fixture.tools.executable(for: .claude))
+            try Data().write(to: URL(fileURLWithPath: fake.path + ".foreign"))
+            let foreign = task("hi", .claude)
+            service.add(foreign)
+            #expect(find(service, foreign).status == .failed && service.availability[.claude] == .unofficial)
+            await service.refreshAvailability()
+            #expect(service.availability[.claude] == .unofficial && service.availability[.antigravity] == .ready)
             #expect(fixture.runs.isEmpty)
         }
     }
@@ -625,9 +619,9 @@ struct AgentTaskServiceTests {
             await service.refreshAvailability()
             #expect(service.availability == [.claude: .ready, .codex: .ready, .antigravity: .ready, .t3code: .ready])
             FileManager.default.createFile(atPath: fixture.root.appending(path: "signed-out").path, contents: nil)
-            fixture.tools.setCustomPath(fixture.root.appending(path: "nothing"), for: .t3code)
+            fixture.tools.setCustomPath(fixture.root.appending(path: "nothing"), for: .codex)
             await service.refreshAvailability()
-            #expect(service.availability == [.claude: .signedOut, .codex: .signedOut, .antigravity: .ready, .t3code: .missing])
+            #expect(service.availability == [.claude: .signedOut, .codex: .needsCLI, .antigravity: .ready, .t3code: .ready])
         }
     }
 
@@ -921,26 +915,10 @@ struct AgentTaskServiceTests {
 
     // MARK: Tools that keep running
 
-    @Test func aStoppedT3CodeTaskSaysThatItsThreadMayGoOn() async throws {
-        try await withService { service, fixture in
-            let job = task("sleep", .t3code, folder: fixture.root)
-            service.add(job)
-            try await waitUntil("starts") { fixture.childPID != nil }
-            service.cancel(job.id)
-            let result = find(service, job).result ?? ""
-            #expect(result.contains("may still be running") && result.contains("another thread"))
-            let gone = task("sleep", .t3code, folder: fixture.root)
-            service.add(gone)
-            try await waitUntil("starts again") { find(service, gone).status == .running }
-            service.remove(gone.id)
-            #expect(service.problem?.contains("may still be running") == true)
-        }
-    }
-
-    @Test func cancellingARepeatingAntigravityTaskKeepsItsLastAnswer() async throws {
+    @Test func cancellingARepeatingTaskKeepsItsLastAnswer() async throws {
         let fixture = try Fixture()
         try fixture.installFake()
-        var daily = task("sleep", .antigravity, schedule: .daily(hour: 8, minute: 0))
+        var daily = task("sleep", .codex, schedule: .daily(hour: 8, minute: 0))
         daily.result = "earlier answer"
         fixture.store.save([daily])
         let service = fixture.service()

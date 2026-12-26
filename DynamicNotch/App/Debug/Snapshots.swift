@@ -54,7 +54,7 @@ enum Snapshots {
             shot("\(name)-mic-audible-open", geometry, services, folder) { $0.expand(.home) }
             services.microphone.loadPreview(inCall: false, muted: false)
             shot("\(name)-agent-running", geometry, services, folder) { $0.setActivities([Activity(kind: .agent, startedAt: .now - 42)]) }
-            shot("\(name)-agent-done", geometry, services, folder) { $0.present(.agent(name: "Antigravity", failed: false)) }
+            shot("\(name)-agent-done", geometry, services, folder) { $0.present(.agent(name: "Claude Code", failed: false)) }
             let recording = Activity(kind: .recording, startedAt: .now)
             shot("\(name)-screen", geometry, services, folder) { $0.setActivities([recording]) }
             shot("\(name)-screen-media", geometry, services, folder) { $0.setActivities([recording, media]) }
@@ -220,10 +220,10 @@ extension AppServices {
         services.agents.loadPreview([
             AgentTask(prompt: "Compare the three cheapest flights to Lisbon", provider: .codex, status: .running, startedAt: .now - 42),
             AgentTask(prompt: "Summarize today's Swift news", provider: .claude, schedule: .weekdays(hour: 8, minute: 30), nextRun: day.addingTimeInterval(32.5 * 3600)),
-            AgentTask(prompt: "Check my site for broken links", provider: .antigravity, status: .done, finishedAt: .now - 900,
+            AgentTask(prompt: "Check my site for broken links", provider: .claude, status: .done, finishedAt: .now - 900,
                       result: "All 48 links work. Two of them redirect: /docs and /blog. Update them to save visitors a round trip.", isUnread: true),
-            AgentTask(prompt: "Update the changelog", provider: .t3code, status: .failed, finishedAt: .now - 7200, result: "T3 Code is not running."),
-        ], availability: [.claude: .ready, .codex: .ready, .antigravity: .signedOut, .t3code: .missing])
+            AgentTask(prompt: "Update the changelog", provider: .codex, status: .failed, finishedAt: .now - 7200, result: "Codex is signed out."),
+        ], availability: [.claude: .ready, .codex: .ready, .antigravity: .ready, .t3code: .ready])
         return services
     }
 
