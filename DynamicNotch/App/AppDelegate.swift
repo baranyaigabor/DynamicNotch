@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         quitCleanlyOnSignals()
         services.start()
         #if DEBUG
+        if UserDefaults.standard.bool(forKey: "events") { EventProbe.start() }
         if let state = UserDefaults.standard.string(forKey: "hold") { services.hold(state) }
         #endif
     }

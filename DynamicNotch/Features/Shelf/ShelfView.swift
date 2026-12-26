@@ -2,17 +2,16 @@ import SwiftUI
 
 struct ShelfView: View {
     @Environment(AppServices.self) private var services
-    @State private var airDropTargeted = false
-    @State private var shelfTargeted = false
 
     private var shelf: ShelfStore { services.shelf }
+    private var airDropTargeted: Bool { services.dropZone == .airDrop }
+    private var shelfTargeted: Bool { services.dropZone == .shelf }
 
     var body: some View {
-        HStack(spacing: 12) {
-            airDropZone.frame(width: 150)
+        HStack(spacing: ShelfZone.spacing) {
+            airDropZone.frame(width: ShelfZone.airDropWidth)
             shelfZone
         }
-        .onChange(of: airDropTargeted || shelfTargeted) { _, targeted in if targeted { Haptics.tap(services.settings) } }
         .onAppear { shelf.loadThumbnails() }
         .onDisappear { shelf.releaseThumbnails() }
     }
@@ -30,10 +29,6 @@ struct ShelfView: View {
             .modifier(DropZone(targeted: airDropTargeted))
         }
         .buttonStyle(.plain)
-        .onDrop(of: [.fileURL], isTargeted: $airDropTargeted) { providers in
-            Task { AirDropService.send(await FileDrop.urls(from: providers)) }
-            return true
-        }
     }
 
     private var shelfZone: some View {
@@ -65,10 +60,6 @@ struct ShelfView: View {
             }
         }
         .modifier(DropZone(targeted: shelfTargeted))
-        .onDrop(of: [.fileURL], isTargeted: $shelfTargeted) { providers in
-            Task { shelf.add(await FileDrop.urls(from: providers)) }
-            return true
-        }
     }
 }
 

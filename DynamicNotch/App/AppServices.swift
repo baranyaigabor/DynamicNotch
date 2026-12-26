@@ -16,6 +16,8 @@ final class AppServices {
     let microphone = MicMuteService()
     /// Everything that is going on right now, most important first. For Home.
     private(set) var ongoing: [Activity] = []
+    /// The half of the shelf files are held over.
+    private(set) var dropZone: ShelfZone?
     /// Lyrics to show beside the player, if there are any and the user wants to see them.
     var showsLyrics: Bool { settings.showsLyrics && media.nowPlaying != nil && lyrics.hasText }
     @ObservationIgnored let bridge = MenuBarAXBridge()
@@ -103,12 +105,21 @@ final class AppServices {
             guard let window = id.flatMap({ self.windows[$0] }) ?? self.windows.values.first else { return false }
             return !window.isHidden && window.machine.canPresent
         }
-        drag.isNear = { [weak self] in
-            NSScreen.containing(NSEvent.mouseLocation)?.displayID.flatMap { self?.windows[$0] }?.isNear(NSEvent.mouseLocation) ?? false
+        drag.area = { [weak self] in
+            NSScreen.containing(NSEvent.mouseLocation)?.displayID.flatMap { self?.windows[$0] }?.dropArea(near: NSEvent.mouseLocation)
+        }
+        drag.onHover = { [weak self] zone in
+            guard let self, zone != self.dropZone else { return }
+            self.dropZone = zone
+            if zone != nil { Haptics.tap(self.settings) }
+        }
+        drag.onFiles = { [weak self] urls, zone in
+            if zone == .airDrop { AirDropService.send(urls) } else { self?.shelf.add(urls) }
         }
         drag.onBegan = { [weak self] in
-            guard let self, let id = NSScreen.containing(NSEvent.mouseLocation)?.displayID else { return }
-            self.windows[id]?.dragBegan(opensShelf: true)
+            guard let self, let window = NSScreen.containing(NSEvent.mouseLocation)?.displayID.flatMap({ self.windows[$0] }) else { return nil }
+            window.dragBegan(opensShelf: true)
+            return window.machine.geometry.surfaceFrame(for: .expanded(tab: .shelf))
         }
         drag.onEnded = { [weak self] in self?.windows.values.forEach { $0.dragEnded() } }
         fullscreen.onChange = { [weak self] covered in
@@ -156,6 +167,7 @@ final class AppServices {
         settings.downloads && awake ? downloads.start() : downloads.stop()
         settings.opensOnDrag && awake ? drag.start() : drag.stop()
         settings.hidesInFullscreen ? fullscreen.start() : fullscreen.stop()
+        expose.mayMeetFullscreen = settings.hidesInFullscreen
         awake ? expose.start() : expose.stop()
         settings.siriDocking && awake ? docking.start() : docking.stop()
         settings.menuBarBridge && awake ? bridge.start() : bridge.stop()
@@ -198,6 +210,7 @@ final class AppServices {
         case "siri": machines.forEach { $0.dock(aura: true) }
         case "media": activities.set(Activity(kind: .media, title: "Sample"), for: .media)
         case "expose": Task { await ExposeProbe.run(expose) { [weak self] in self?.windows.values.first.map { $0.isHidden ? "hidden" : $0.machine.isTucked ? "tucked" : "shown" }.map { "\($0), covered \(self?.fullscreen.covered.count ?? -1)" } ?? "none" } }
+        case "drag": Task { await DragProbe.run(shelf: shelf) { machines.map { "\($0.state)" + ($0.isTucked ? ", tucked" : "") }.joined() + (self.dropZone.map { ", over \($0)" } ?? "") } }
         case "keys": Task { await KeyProbe.run({ self.hud.setKeys($0) }) { self.hud.levels } }
         case "timer": Task { await probeTimer() }
         case "dock": Task { await DockProbe.run { machines.map { $0.state == .siriAura ? "aura" : "-" }.joined(separator: ",") } }

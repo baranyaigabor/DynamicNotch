@@ -125,7 +125,7 @@ private struct ExpandedView: View {
                 case .shelf: ShelfView().transition(IslandTransition())
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, ShelfZone.padding)
             .padding(.bottom, 14)
         }
         .focusEffectDisabled()

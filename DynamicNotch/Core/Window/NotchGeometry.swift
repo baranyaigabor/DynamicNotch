@@ -43,6 +43,18 @@ struct NotchGeometry: Equatable {
         }
     }
 
+    /// The black shape on the display.
+    func surfaceFrame(for state: NotchState) -> CGRect {
+        let size = size(for: state)
+        return CGRect(x: screenFrame.midX - size.width / 2, y: screenFrame.maxY - topGap - size.height, width: size.width, height: topGap + size.height)
+    }
+
+    /// Where a file is meant for the notch: a hand's breadth around the surface, up to the edge of the display.
+    func dropArea(around surface: CGSize) -> CGRect {
+        let size = CGSize(width: max(surface.width, restingSize.width) + 180, height: topGap + max(surface.height, restingSize.height) + 60)
+        return CGRect(x: screenFrame.midX - size.width / 2, y: screenFrame.maxY - size.height, width: size.width, height: size.height)
+    }
+
     var topGap: CGFloat { mode == .island ? Self.islandTopGap : 0 }
     var headerHeight: CGFloat { max(restingSize.height, 32) }
     /// One point more than the camera housing, which would otherwise cover half of the bottom rim.

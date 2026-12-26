@@ -73,7 +73,8 @@ final class NotchWindowController {
     /// Slides away first and leaves the screen after that. Coming back it is there before it slides down.
     private func settle() {
         hideTask?.cancel()
-        let isAway = isHidden || isSpread
+        // Holding a file at the top edge opens Mission Control. The shelf it is meant for stays.
+        let isAway = isHidden || isSpread && !isDragging
         // The pointer passes here on its way to the desktops at the top.
         panel.ignoresMouseEvents = isAway || machine.state == .siriAura
         if isAway { hoverTask?.cancel() }
@@ -109,7 +110,7 @@ final class NotchWindowController {
 
     private func apply(_ size: CGSize, for state: NotchState) {
         let geometry = machine.geometry
-        panel.ignoresMouseEvents = state == .siriAura || isHidden || isSpread
+        panel.ignoresMouseEvents = state == .siriAura || isHidden || isSpread && !isDragging
         panel.setFrame(geometry.windowFrame(for: size), display: false)
         let surface = geometry.size(for: state)
         // Exactly the black shape: no canvas, no gap above an island, no flared corners.
@@ -173,10 +174,11 @@ final class NotchWindowController {
         }
     }
 
-    /// The notch at rest and a hand's breadth around it.
-    func isNear(_ point: CGPoint) -> Bool {
-        let geometry = machine.geometry, size = geometry.restingSize
-        return !isHidden && abs(point.x - geometry.screenFrame.midX) < size.width / 2 + 90 && geometry.screenFrame.maxY - point.y < geometry.topGap + size.height + 50
+    /// The notch and a hand's breadth around it, once the pointer comes close to that.
+    func dropArea(near point: CGPoint) -> CGRect? {
+        guard !isHidden, !isSpread else { return nil }
+        let area = machine.geometry.dropArea(around: machine.size)
+        return area.insetBy(dx: -250, dy: -250).contains(point) ? area : nil
     }
 
     /// Keeps the shelf open while files are being dragged in or out.
@@ -189,6 +191,7 @@ final class NotchWindowController {
     func dragEnded() {
         guard isDragging else { return }
         isDragging = false
+        if isSpread { return settle() }
         schedule(after: 0.3) {
             $0.container.syncHover()
             if !$0.container.isInside { $0.machine.collapse() }
