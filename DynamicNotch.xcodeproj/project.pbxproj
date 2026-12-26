@@ -93,6 +93,7 @@
 		ECCD018D1F023AF51F06CAF9 /* test.m in Sources */ = {isa = PBXBuildFile; fileRef = 00DBB64B88DBC4874569441A /* test.m */; };
 		EE938BD1A98FF4A314A46ADE /* active-player.pl in Resources */ = {isa = PBXBuildFile; fileRef = 8F2A6256805CF53786FEDB6C /* active-player.pl */; };
 		F95B244B166F9FE294F8E83D /* ActivePlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = BD9572418F4E5AD461888654 /* ActivePlayer.m */; };
+		FA12256F1F8FB08B63A5B608 /* TrackpadActuator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F265757B16967303F666C7 /* TrackpadActuator.swift */; };
 		FADD75FFD9F29C45ECFD1C75 /* Debounce.m in Sources */ = {isa = PBXBuildFile; fileRef = 68F127836D7C65B659E8EA0D /* Debounce.m */; };
 		FDF0F79EC4182F898F1B39AE /* LyricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4B671E5EBA38DB7BBF6A4EC /* LyricsTests.swift */; };
 		FE636BBA06B3EAC96A9DFE12 /* MediaRemoteAdapter.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 68918583D48D92D8B658BEB7 /* MediaRemoteAdapter.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -196,6 +197,7 @@
 		B4752E22559071E754D0F43D /* AppServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppServices.swift; sourceTree = "<group>"; };
 		B58D3DCBC820BF7656C161F4 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		B62215D14B1A7B178D3EB2AF /* NotchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchModel.swift; sourceTree = "<group>"; };
+		B6F265757B16967303F666C7 /* TrackpadActuator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadActuator.swift; sourceTree = "<group>"; };
 		B78DDFFDED9E84CDC5BB489F /* DynamicNotch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DynamicNotch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BD9572418F4E5AD461888654 /* ActivePlayer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ActivePlayer.m; sourceTree = "<group>"; };
 		BE345E5BCD0FFC494EBC7501 /* PillShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PillShape.swift; sourceTree = "<group>"; };
@@ -349,6 +351,7 @@
 				4F7AA3C47E4FFD34D59D85FC /* CoreAudioSupport.swift */,
 				B58D3DCBC820BF7656C161F4 /* Haptics.swift */,
 				190D130901136BB909C68E9C /* IslandStyles.swift */,
+				B6F265757B16967303F666C7 /* TrackpadActuator.swift */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -804,6 +807,7 @@
 				0A2CFD91BB9B89B9264AB36C /* SystemHUDMonitor.swift in Sources */,
 				494BACD77C3D0EDE74A703AC /* SystemHUDView.swift in Sources */,
 				277352591D0CA9099A435F96 /* TimerService.swift in Sources */,
+				FA12256F1F8FB08B63A5B608 /* TrackpadActuator.swift in Sources */,
 				C2CA11F215C5F740A0419DB5 /* WaveformView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
