@@ -4,6 +4,10 @@ import SwiftUI
 final class NotchPanel: NSPanel {
     /// Returns true when the gesture was consumed.
     var onScroll: ((NSEvent) -> Bool)?
+    /// The text field lost the keyboard, to another window or by Escape.
+    var onEditingEnd: (() -> Void)?
+    /// A text field has the keyboard.
+    var isEditing: Bool { isKeyWindow && firstResponder is NSText }
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -24,6 +28,22 @@ final class NotchPanel: NSPanel {
     override var canBecomeMain: Bool { false }
     /// AppKit would otherwise push the panel below the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    override func resignKey() { super.resignKey(); onEditingEnd?() }
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let wasEditing = isEditing
+        let changed = super.makeFirstResponder(responder)
+        if wasEditing, !isEditing { onEditingEnd?() }
+        return changed
+    }
+
+    /// Gives the keyboard back to the app the user was in. AppKit offers no direct way for the key window.
+    func releaseKeyboard() {
+        guard isKeyWindow else { return }
+        orderOut(nil)
+        orderFrontRegardless()
+    }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .scrollWheel, onScroll?(event) == true { return }

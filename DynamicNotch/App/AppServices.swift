@@ -11,6 +11,9 @@ final class AppServices {
     let shelf: ShelfStore
     let timer = TimerService()
     let lyrics = LyricsService()
+    let agents = AgentTaskService()
+    let reminders = ReminderService()
+    let microphone = MicMuteService()
     @ObservationIgnored let bridge = MenuBarAXBridge()
     @ObservationIgnored private let alarm: TimerAlarm
     @ObservationIgnored private let activities = LiveActivityManager()
@@ -21,6 +24,7 @@ final class AppServices {
     @ObservationIgnored private let drag = DragMonitor()
     @ObservationIgnored private let fullscreen = FullscreenMonitor()
     @ObservationIgnored private var windows: [CGDirectDisplayID: NotchWindowController] = [:]
+    @ObservationIgnored private var unreadTasks: Set<AgentTask.ID> = []
     @ObservationIgnored private var pausedMedia: Task<Void, Never>?
     @ObservationIgnored private var settingsWindow: SettingsWindow?
 
@@ -47,7 +51,8 @@ final class AppServices {
         }
     }
 
-    func stop() { media.stop() }
+    /// The microphone first: whatever happens while quitting, it must not stay muted.
+    func stop() { microphone.stop(); reminders.stop(); agents.stop(); media.stop() }
 
     private func connect() {
         settings.onChange = { [weak self] in self?.apply() }
@@ -61,6 +66,22 @@ final class AppServices {
             self.updateVisibility()
         }
         privacy.onChange = { [weak self] kind, activity in self?.activities.set(activity, for: kind) }
+        microphone.onChange = { [weak self] in
+            guard let self else { return }
+            self.activities.set(self.microphone.isMuted ? Activity(kind: .muted) : nil, for: .muted)
+            // Also brings a window where none is wanted otherwise.
+            self.updateWindows()
+        }
+        agents.onChange = { [weak self] in
+            guard let self else { return }
+            let unread = self.agents.tasks.filter(\.isUnread)
+            if let new = unread.first(where: { !self.unreadTasks.contains($0.id) }) {
+                self.windows.values.forEach { $0.machine.present(.agent(name: new.provider.title, failed: new.lastRunFailed == true)) }
+            }
+            self.unreadTasks = Set(unread.map(\.id))
+            let running = self.agents.tasks.filter { $0.status == .running }
+            self.activities.set(running.isEmpty ? nil : Activity(kind: .agent, title: running[0].prompt, startedAt: running.compactMap(\.startedAt).min()), for: .agent)
+        }
         downloads.onChange = { [weak self] in self?.activities.set($0, for: .download) }
         bridge.onChange = { [weak self] in self?.activities.set($0, for: .bridged) }
         calendar.onMeeting = { [weak self] event in
@@ -87,6 +108,7 @@ final class AppServices {
     /// Idempotent: called for every settings, lock and permission change.
     private func apply() {
         updateWindows()
+        for window in windows.values where window.machine.tabs != settings.tabs { window.machine.tabs = settings.tabs }
         let awake = !power.isSuspended
         settings.media && awake ? media.start() : media.stop()
         calendar.announcesMeetings = settings.meetingCountdown
@@ -94,6 +116,10 @@ final class AppServices {
         if awake { calendar.refresh() }
         settings.privacyIndicators && awake ? privacy.start() : privacy.stop()
         privacy.watchesScreen = settings.screenIndicator && awake
+        // Tasks and a muted call go on behind a locked screen.
+        settings.agents ? agents.start() : agents.stop()
+        settings.reminders ? reminders.start() : reminders.stop()
+        settings.microphoneMute ? microphone.start() : microphone.stop()
         settings.downloads && awake ? downloads.start() : downloads.stop()
         settings.opensOnDrag && awake ? drag.start() : drag.stop()
         settings.hidesInFullscreen ? fullscreen.start() : fullscreen.stop()
@@ -129,6 +155,8 @@ final class AppServices {
         let machines = windows.values.map(\.machine)
         switch name {
         case "home": machines.forEach { $0.expand(.home) }
+        case "agents": machines.forEach { $0.expand(.agents) }
+        case "reminders": machines.forEach { $0.expand(.reminders) }
         case "shelf": machines.forEach { $0.expand(.shelf) }
         case "siri": machines.forEach { $0.dock(aura: true) }
         case "media": activities.set(Activity(kind: .media, title: "Sample"), for: .media)
@@ -167,13 +195,15 @@ final class AppServices {
     // MARK: Displays
 
     private func updateWindows() {
-        let screens = NSScreen.screens.filter { screen in
+        var screens = NSScreen.screens.filter { screen in
             switch settings.displayMode {
             case .all: true
             case .main: screen == NSScreen.screens.first
             case .notched: screen.safeAreaInsets.top > 0
             }
         }
+        // Muted with the lid closed: the way to unmute must not go away with the built-in display.
+        if screens.isEmpty, microphone.isMuted { screens = Array(NSScreen.screens.prefix(1)) }
         var wanted: Set<CGDirectDisplayID> = []
         for screen in screens {
             guard let id = screen.displayID else { continue }
@@ -189,8 +219,9 @@ final class AppServices {
     }
 
     private func updateVisibility() {
-        // A ringing timer has to be reachable, even over a full screen video.
-        for (id, window) in windows { window.setHidden(settings.hidesInFullscreen && !timer.isFinished && fullscreen.covered.contains(id)) }
+        // A ringing timer and the mute button of a call have to be reachable, even in full screen.
+        let isNeeded = timer.isFinished || microphone.isInCall || microphone.isMuted
+        for (id, window) in windows { window.setHidden(settings.hidesInFullscreen && !isNeeded && fullscreen.covered.contains(id)) }
     }
 
     /// Opening the app while it runs opens the notch on the display with the pointer.

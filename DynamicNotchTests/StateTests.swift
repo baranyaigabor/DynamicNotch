@@ -48,6 +48,30 @@ struct StateTests {
         #expect(machine.state == .idle)
     }
 
+    @Test func swipesGoThroughTheEnabledTabs() {
+        let all = NotchTab.allCases, few: [NotchTab] = [.home, .shelf]
+        #expect(NotchTab.home.neighbour(1, in: all) == .agents)
+        #expect(NotchTab.home.neighbour(1, in: few) == .shelf)
+        #expect(NotchTab.home.neighbour(-1, in: all) == .home)
+        #expect(NotchTab.shelf.neighbour(1, in: all) == .shelf)
+    }
+
+    @MainActor @Test func turningATabOffLeavesIt() {
+        let machine = NotchStateMachine(geometry: Self.notch)
+        machine.expand(.reminders)
+        machine.tabs = [.home, .shelf]
+        #expect(machine.state == .expanded(tab: .home))
+        machine.expand(.agents)
+        #expect(machine.state == .expanded(tab: .home))
+    }
+
+    @MainActor @Test func mutedReplacesTheMicrophoneAndComesFirst() {
+        let manager = LiveActivityManager()
+        for kind in [Activity.Kind.microphone, .timer, .muted] { manager.set(Activity(kind: kind), for: kind) }
+        #expect(manager.activities.max { $0.priority < $1.priority }?.kind == .muted)
+        #expect(!manager.activities.contains { $0.kind == .microphone })
+    }
+
     @MainActor @Test func cameraHidesTheMicrophoneActivity() {
         let manager = LiveActivityManager()
         manager.set(Activity(kind: .microphone), for: .microphone)

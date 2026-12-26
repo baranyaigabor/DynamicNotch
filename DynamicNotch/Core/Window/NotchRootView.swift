@@ -111,6 +111,8 @@ private struct ExpandedView: View {
             ZStack {
                 switch tab {
                 case .home: HomeView(panel: $machine.panel).transition(IslandTransition())
+                case .agents: AgentsView().transition(IslandTransition())
+                case .reminders: RemindersView().transition(IslandTransition())
                 case .shelf: ShelfView().transition(IslandTransition())
                 }
             }
@@ -123,11 +125,18 @@ private struct ExpandedView: View {
 
     private var header: some View {
         HStack(spacing: 4) {
-            ForEach(NotchTab.allCases, id: \.self) { item in
+            ForEach(machine.tabs, id: \.self) { item in
                 button(item.symbol, item.title, active: item == tab) { machine.expand(item) }
+                    .overlay(alignment: .topTrailing) {
+                        if item == .agents, item != tab, services.agents.unreadCount > 0 {
+                            Circle().fill(.blue).frame(width: 6, height: 6).padding(4).allowsHitTesting(false)
+                        }
+                    }
+                    .accessibilityValue(item == .agents && services.agents.unreadCount > 0 ? "\(services.agents.unreadCount) unread" : "")
                     .accessibilityAddTraits(item == tab ? .isSelected : [])
             }
             Spacer(minLength: machine.geometry.cameraWidth)
+            MicMuteButton()
             button("timer", "Timer", active: showsTimer) {
                 machine.panel = showsTimer ? .calendar : .timer
                 machine.expand(.home)

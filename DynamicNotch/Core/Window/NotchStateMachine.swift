@@ -1,9 +1,34 @@
 import SwiftUI
 
 enum NotchTab: String, CaseIterable, Equatable {
-    case home, shelf
-    var symbol: String { self == .home ? "house.fill" : "tray.full.fill" }
-    var title: String { self == .home ? "Home" : "Shelf" }
+    case home, agents, reminders, shelf
+
+    var symbol: String {
+        switch self {
+        case .home: "house.fill"
+        case .agents: "sparkles"
+        case .reminders: "checklist"
+        case .shelf: "tray.full.fill"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .agents: "Agents"
+        case .reminders: "Reminders"
+        case .shelf: "Shelf"
+        }
+    }
+
+    /// Lists scroll up and down by themselves, so a vertical swipe must not close the notch.
+    var scrolls: Bool { self == .agents || self == .reminders }
+
+    /// The tab a swipe leads to. Stays put at both ends.
+    func neighbour(_ step: Int, in tabs: [NotchTab]) -> NotchTab {
+        guard let index = tabs.firstIndex(of: self), tabs.indices.contains(index + step) else { return self }
+        return tabs[index + step]
+    }
 }
 
 enum HUDType: Equatable {
@@ -11,6 +36,7 @@ enum HUDType: Equatable {
     case brightness(level: Double)
     case battery(percent: Int, charging: Bool, pluggedIn: Bool)
     case bluetooth(name: String, symbol: String, battery: Int?, connected: Bool)
+    case agent(name: String, failed: Bool)
 }
 
 enum NotchState: Equatable {
@@ -48,6 +74,8 @@ final class NotchStateMachine {
     private(set) var showsAura = true
     var geometry: NotchGeometry
     var lastTab: NotchTab = .home
+    /// Tabs that are turned on, in display order.
+    var tabs = NotchTab.allCases { didSet { if let tab = expandedTab, !tabs.contains(tab) { expand(.home) } } }
     /// What the right half of Home shows. Every opening starts with the calendar, or with a ringing timer.
     var panel = HomePanel.calendar
 
@@ -83,7 +111,8 @@ final class NotchStateMachine {
     func expand(_ tab: NotchTab? = nil) {
         let rings = activities.contains(where: \.isRinging)
         if expandedTab == nil { panel = rings ? .timer : .calendar }
-        let target = tab ?? (rings ? .home : lastTab)
+        let wanted = tab ?? (rings ? .home : lastTab)
+        let target = tabs.contains(wanted) ? wanted : .home
         lastTab = target
         expandedTab = target
         hud = nil
@@ -99,9 +128,11 @@ final class NotchStateMachine {
         refresh()
     }
 
+    var canPresent: Bool { expandedTab == nil && !docked }
+
     /// Transient feedback: one shot, 1.5 s, restarted by the next event.
     func present(_ type: HUDType) {
-        guard expandedTab == nil, !docked else { return }
+        guard canPresent else { return }
         hud = type
         refresh()
         hudTask?.cancel()

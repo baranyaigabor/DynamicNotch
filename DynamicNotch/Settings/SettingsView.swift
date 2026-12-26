@@ -2,12 +2,13 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsPane: CaseIterable {
-    case general, home, activities, siri, permissions, shortcuts, about
+    case general, home, agents, activities, siri, permissions, shortcuts, about
 
     var title: String {
         switch self {
         case .general: "General"
         case .home: "Home"
+        case .agents: "Agents"
         case .activities: "Activities"
         case .siri: "Siri"
         case .permissions: "Permissions"
@@ -20,6 +21,7 @@ enum SettingsPane: CaseIterable {
         switch self {
         case .general: "gearshape"
         case .home: "house"
+        case .agents: "sparkles"
         case .activities: "waveform"
         // The Siri symbol came with macOS 26.
         case .siri: if #available(macOS 26, *) { "siri" } else { "apple.intelligence" }
@@ -33,6 +35,7 @@ enum SettingsPane: CaseIterable {
         switch self {
         case .general: GeneralSettings()
         case .home: HomeSettings()
+        case .agents: AgentSettings()
         case .activities: ActivitySettings()
         case .siri: SiriSettings()
         case .permissions: PermissionSettings()
@@ -59,7 +62,10 @@ private struct GeneralSettings: View {
                 Picker("Theme", selection: $settings.theme) { ForEach(Theme.allCases) { Text($0.title).tag($0) } }
                 Picker("Show on", selection: $settings.displayMode) { ForEach(DisplayMode.allCases) { Text($0.title).tag($0) } }
                 Picker("Shape on other displays", selection: $settings.externalStyle) { ForEach(ExternalStyle.allCases) { Text($0.title).tag($0) } }
-                Toggle("Hide in full screen", isOn: $settings.hidesInFullscreen)
+                Toggle(isOn: $settings.hidesInFullscreen) {
+                    Text("Hide in full screen")
+                    Text("Stays visible during calls and while a timer rings.")
+                }
             }
             Section("Opening") {
                 Toggle("Open when the pointer enters the notch", isOn: $settings.opensOnHover)
@@ -113,6 +119,9 @@ private struct HomeSettings: View {
                 }
                 .disabled(!settings.calendar)
             }
+            Section("Reminders") {
+                Toggle("Show the Reminders tab", isOn: $settings.reminders)
+            }
             Section("Shelf") {
                 Toggle("Open when you drag a file", isOn: $settings.opensOnDrag)
             }
@@ -123,12 +132,17 @@ private struct HomeSettings: View {
 
 private struct ActivitySettings: View {
     @Environment(AppServices.self) private var services
+    @State private var trusted = Accessibility.isTrusted
 
     var body: some View {
         @Bindable var settings = services.settings
         Form {
             Section("Live Activities") {
                 Toggle("Camera and microphone", isOn: $settings.privacyIndicators)
+                Toggle(isOn: $settings.microphoneMute) {
+                    Text("Mute button during calls")
+                    Text("Mutes every microphone until the call ends or you unmute.")
+                }
                 Toggle(isOn: $settings.screenIndicator) {
                     Text("Screen sharing")
                     Text("macOS always shows its own button in the menu bar too.")
@@ -139,14 +153,25 @@ private struct ActivitySettings: View {
                     Text("Experimental. macOS may show an indicator while this is on.")
                 }
             }
-            Section("System") {
+            Section {
                 Toggle("Volume", isOn: $settings.volumeHUD)
                 Toggle("Brightness", isOn: $settings.brightnessHUD)
                 Toggle("Charging and low battery", isOn: $settings.batteryHUD)
                 Toggle("Bluetooth devices", isOn: $settings.bluetoothHUD)
+            } header: {
+                Text("System")
+            } footer: {
+                if !trusted, settings.volumeHUD || settings.brightnessHUD {
+                    HStack {
+                        Text("Without Accessibility access macOS shows its own volume and brightness too.").foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Allow…") { Accessibility.request() }
+                    }
+                }
             }
         }
         .formStyle(.grouped)
+        .refreshesTrust($trusted)
     }
 }
 
@@ -185,7 +210,10 @@ private struct PermissionSettings: View {
                 row("Calendar", "Your events and meeting countdowns.", "calendar", .red, granted: services.calendar.isAuthorized) {
                     Task { await services.calendar.requestAccess() }
                 }
-                row("Accessibility", "Siri and Spotlight below the notch.", "accessibility", .blue, granted: trusted) { Accessibility.request() }
+                row("Reminders", "Your tasks for today.", "checklist", .orange, granted: services.reminders.isAuthorized) {
+                    Task { await services.reminders.requestAccess() }
+                }
+                row("Accessibility", "Siri and Spotlight below the notch, volume and brightness only in the notch.", "accessibility", .blue, granted: trusted) { Accessibility.request() }
             } footer: {
                 Text("macOS asks for Bluetooth, the Downloads folder and Automation when a feature first needs them.").foregroundStyle(.secondary)
             }
@@ -227,8 +255,8 @@ private struct ShortcutSettings: View {
         Form {
             Section("Notch") {
                 LabeledContent("Open", value: "Point at it, click or swipe down")
-                LabeledContent("Close", value: "Move away or swipe up")
-                LabeledContent("Switch between Home and Shelf", value: "Swipe left or right")
+                LabeledContent("Close", value: "Move away, or swipe up on Home and Shelf")
+                LabeledContent("Switch between tabs", value: "Swipe left or right")
             }
             Section("Calendar") {
                 LabeledContent("Go through the days", value: "Swipe left or right")

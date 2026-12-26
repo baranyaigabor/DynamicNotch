@@ -24,7 +24,7 @@ struct SplitBubbleView: View {
 
     var body: some View {
         if activity.kind == .recording { ScreenSharingPill() } else {
-            ActivityLeading(activity: activity)
+            Group { if activity.kind == .muted { MicMuteLeading(showsName: false) } else { ActivityLeading(activity: activity) } }
                 .font(.system(size: 12, weight: .semibold))
                 .frame(width: size, height: size)
                 .background(.black, in: .circle)
@@ -60,6 +60,8 @@ private struct ActivityLeading: View {
         case .recording: ScreenSharingPill()
         case .camera: Image(systemName: "video.fill").foregroundStyle(.green).accessibilityLabel("Camera in use")
         case .microphone: Image(systemName: "mic.fill").foregroundStyle(.orange).accessibilityLabel("Microphone in use")
+        case .muted: MicMuteLeading()
+        case .agent: Image(systemName: "sparkles").foregroundStyle(.purple).accessibilityLabel("Agent working")
         case .timer: Image(systemName: activity.isRinging ? "bell.fill" : activity.isPaused ? "pause.fill" : "timer").foregroundStyle(.orange).accessibilityLabel("Timer")
         case .download: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue).accessibilityLabel("Downloading \(activity.title)")
         case .meeting: Label(activity.title, systemImage: "video.fill").foregroundStyle(.green).lineLimit(1).padding(.horizontal, 8)
@@ -78,7 +80,8 @@ private struct ActivityTrailing: View {
             WaveformView(isPlaying: !activity.isPaused && !services.power.isSuspended, isLowPower: services.power.isLowPower)
                 .frame(width: 21, height: 16)
                 .accessibilityHidden(true)
-        case .recording, .camera, .microphone:
+        case .muted: MicMuteTrailing()
+        case .recording, .camera, .microphone, .agent:
             if let start = activity.startedAt { Text(start, style: .timer).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         case .timer:
             if activity.isRinging {

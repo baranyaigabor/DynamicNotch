@@ -46,6 +46,9 @@ final class AppSettings {
     var onlineLyrics: Bool { didSet { save(onlineLyrics, "onlineLyrics") } }
     var calendar: Bool { didSet { save(calendar, "calendar") } }
     var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
+    var agents: Bool { didSet { save(agents, "agents") } }
+    var reminders: Bool { didSet { save(reminders, "reminders") } }
+    var microphoneMute: Bool { didSet { save(microphoneMute, "microphoneMute") } }
     var opensOnDrag: Bool { didSet { save(opensOnDrag, "opensOnDrag") } }
     var privacyIndicators: Bool { didSet { save(privacyIndicators, "privacyIndicators") } }
     var screenIndicator: Bool { didSet { save(screenIndicator, "screenIndicator") } }
@@ -77,6 +80,9 @@ final class AppSettings {
         onlineLyrics = flag("onlineLyrics", false)
         calendar = flag("calendar")
         meetingCountdown = flag("meetingCountdown")
+        agents = flag("agents")
+        reminders = flag("reminders")
+        microphoneMute = flag("microphoneMute")
         opensOnDrag = flag("opensOnDrag")
         privacyIndicators = flag("privacyIndicators")
         screenIndicator = flag("screenIndicator")
@@ -88,6 +94,16 @@ final class AppSettings {
         siriDocking = flag("siriDocking")
         siriAura = flag("siriAura")
         menuBarBridge = flag("menuBarBridge", false)
+    }
+
+    var tabs: [NotchTab] {
+        NotchTab.allCases.filter { tab in
+            switch tab {
+            case .home, .shelf: true
+            case .agents: agents
+            case .reminders: reminders
+            }
+        }
     }
 
     private func save(_ value: Any, _ key: String) {
