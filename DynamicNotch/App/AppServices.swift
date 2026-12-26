@@ -79,7 +79,7 @@ final class AppServices {
         docking.onChange = { [weak self] dock in
             guard let self else { return }
             for (id, window) in self.windows {
-                if let dock, dock.displayID == id { window.machine.dock(width: dock.width, aura: dock.showsAura && self.settings.siriAura) } else { window.machine.undock() }
+                if let dock, dock.displayID == id { window.machine.dock(aura: dock.showsAura && self.settings.siriAura) } else { window.machine.undock() }
             }
         }
     }
@@ -129,7 +129,7 @@ final class AppServices {
         switch name {
         case "home": machines.forEach { $0.expand(.home) }
         case "shelf": machines.forEach { $0.expand(.shelf) }
-        case "siri": machines.forEach { $0.dock(width: 520, aura: true) }
+        case "siri": machines.forEach { $0.dock(aura: true) }
         case "media": activities.set(Activity(kind: .media, title: "Sample"), for: .media)
         case "timer": Task { await probeTimer() }
         case "cycle": Task { await FrameProbe.run(machines) }
