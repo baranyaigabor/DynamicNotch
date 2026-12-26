@@ -21,6 +21,11 @@ enum AudioProperty {
         return AudioObjectSetPropertyData(object, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value) == noErr
     }
 
+    static func isSettable(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
+        var address = address, settable = DarwinBoolean(false)
+        return AudioObjectHasProperty(object, &address) && AudioObjectIsPropertySettable(object, &address, &settable) == noErr && settable.boolValue
+    }
+
     static func objects(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress) -> [AudioObjectID] {
         var address = address, size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(object, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
@@ -43,18 +48,37 @@ enum AudioProperty {
 }
 
 /// A CoreAudio property listener that is removed together with its owner.
+///
+/// Built on the C function API: `AudioObjectRemovePropertyListenerBlock` reports success and
+/// keeps calling the block. CoreAudio is handed a number instead of a pointer, so a callback
+/// that arrives late finds no handler and is dropped.
 @MainActor
 final class AudioListener {
+    private static var handlers: [Int: @MainActor () -> Void] = [:]
+    private static var lastToken = 0
+
+    /// Called on whatever thread CoreAudio likes.
+    private nonisolated static let callback: AudioObjectPropertyListenerProc = { _, _, _, context in
+        let token = Int(bitPattern: context)
+        DispatchQueue.main.async { MainActor.assumeIsolated { AudioListener.handlers[token]?() } }
+        return noErr
+    }
+
     private let object: AudioObjectID
     private var address: AudioObjectPropertyAddress
-    private let block: AudioObjectPropertyListenerBlock
+    private let token: Int
 
     init(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress, handler: @escaping @MainActor () -> Void) {
         self.object = object
         self.address = address
-        block = { _, _ in MainActor.assumeIsolated { handler() } }
-        AudioObjectAddPropertyListenerBlock(object, &self.address, .main, block)
+        Self.lastToken += 1
+        token = Self.lastToken
+        Self.handlers[token] = handler
+        AudioObjectAddPropertyListener(object, &self.address, Self.callback, UnsafeMutableRawPointer(bitPattern: token))
     }
 
-    isolated deinit { AudioObjectRemovePropertyListenerBlock(object, &address, .main, block) }
+    isolated deinit {
+        AudioObjectRemovePropertyListener(object, &address, Self.callback, UnsafeMutableRawPointer(bitPattern: token))
+        Self.handlers[token] = nil
+    }
 }
