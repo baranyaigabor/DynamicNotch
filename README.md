@@ -28,7 +28,7 @@
 | 🤖 **Agents** | Hand a small task to your own Claude Code or Codex, now or on a schedule, and read the answer in the notch. Or open it in Antigravity or T3 Code |
 | ✅ **Reminders** | Overdue and today's reminders. Tick them off, or add one by typing "dentist tomorrow at 9", in English or Hungarian |
 | 🎙 **Mute everywhere** | One click during a call mutes every microphone, until the call ends or you unmute. Names a microphone macOS cannot mute |
-| 📥 **Shelf** | Opens when you drag a file. Keep references, preview with Quick Look, drag them out again |
+| 📥 **Shelf** | Opens when you drag a file to the notch. Keep references, preview with Quick Look, drag them out again |
 | 📡 **AirDrop** | Drop files on the zone to open the native AirDrop sheet |
 | ⏱ **Timer** | Presets and scroll wheels for any length, like on the Apple Watch. Rings with a bell and a buzz on your trackpad, for up to a minute |
 | 🟢 **Live Activities** | Timer, downloads, meeting countdown, agents and screen recording, in the closed notch and on Home. Camera and microphone are a colored dot |
