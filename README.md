@@ -25,11 +25,14 @@
 | :--- | :--- |
 | 🎵 **Now Playing** | Shows whatever is really playing, browser videos included. Cover, seek bar, output picker and optional synced lyrics |
 | 📅 **Calendar** | Endless day wheel, daily events and a one-click **Join** for Zoom, Meet and Teams |
+| 🤖 **Agents** | Hand a small task to your own Claude Code, Codex, Antigravity or T3 Code, now or on a schedule, and read the answer in the notch |
+| ✅ **Reminders** | Overdue and today's reminders. Tick them off, or add one by typing "dentist tomorrow at 9", in English or Hungarian |
+| 🎙 **Mute everywhere** | One click during a call mutes every microphone, until the call ends or you unmute. Names a microphone macOS cannot mute |
 | 📥 **Shelf** | Opens when you drag a file. Keep references, preview with Quick Look, drag them out again |
 | 📡 **AirDrop** | Drop files on the zone to open the native AirDrop sheet |
 | ⏱ **Timer** | Presets and scroll wheels for any length, like on the Apple Watch. Rings with a bell and a buzz on your trackpad, for up to a minute |
 | 🟢 **Live Activities** | Timer, downloads, meeting countdown, camera, microphone and screen recording |
-| 🔊 **System feedback** | Volume, brightness, charging and Bluetooth devices |
+| 🔊 **System feedback** | Volume and brightness in place of the macOS display, charging and Bluetooth devices |
 | ✨ **Siri and Spotlight** | Docks the system panel below the notch, with a colored aura for Siri |
 | 🖥 **Every display** | Measures the real notch, or uses your Mac model's size on external monitors. Can also float as an island |
 
@@ -70,8 +73,8 @@ The project signs ad hoc, so no developer account is needed. macOS then forgets 
 | Hover or click the notch | Open |
 | Gear / power icon | Settings / quit. There is no menu bar item |
 | Open the app again | Opens the notch |
-| Swipe left / right with two fingers | Switch between Home and Shelf |
-| Swipe down / up | Open / close |
+| Swipe left / right with two fingers | Switch between the tabs |
+| Swipe down / up | Open / close. Agents and Reminders scroll instead of closing |
 | Swipe over the calendar | Go through the days, without a limit. The arrows jump a week |
 | Trackpad tap | Felt when the pointer enters the notch, on swipes, over a drop zone and when changing days. Can be turned off |
 | Click a shelf file, or press Space on it | Quick Look |
@@ -83,12 +86,28 @@ Everything is optional. Without a permission only that feature is missing.
 | Permission | Used for |
 | :--- | :--- |
 | Calendar | Events and meeting countdown |
-| Accessibility | Docking Siri and Spotlight, mirroring menu bar Live Activities |
+| Reminders | The Reminders tab |
+| Accessibility | Docking Siri and Spotlight, replacing the macOS volume and brightness display, mirroring menu bar Live Activities |
 | Bluetooth | Connection and battery of headphones |
 | Downloads folder | Download progress |
 | Automation | Control of Music and Spotify while macOS directs media keys elsewhere |
 
-The only network feature is **Lyrics**, off by default. When on, it sends the title, artist, album and length of songs from music apps to [lrclib.net](https://lrclib.net). Browser titles are never sent. Camera and microphone indicators read only the "in use" flag and never open the device.
+The app itself uses the network only for **Lyrics**, off by default. When on, it sends the title, artist, album and length of songs from music apps to [lrclib.net](https://lrclib.net). Browser titles are never sent. Camera and microphone indicators read only the "in use" flag and never open the device.
+
+## Agents and your accounts
+
+DynamicNotch starts the official command line tools that are installed on your Mac, unmodified and with the sign-in they already have. It never reads, stores or forwards passwords, tokens or API keys. One task is one run: nothing is retried, and each tool runs one task at a time. No agent is preselected. Your plan or API key pays for the runs, and the terms of each provider apply.
+
+A task sees either a folder or the internet, not both, so that a web page cannot talk an agent into sending your files away.
+
+| Tool | Without a folder | With a folder |
+| :--- | :--- | :--- |
+| Claude Code | Web, no files | Reads the folder, edits only if allowed. No web, no commands |
+| Codex | Web search, no files | Reads the folder, edits only if allowed. Commands run in its sandbox without network |
+| Antigravity | Web, no files | Reads the folder, edits only if allowed. **Web search stays on** |
+| T3 Code | Needs a folder | **Follows its own permission settings** |
+
+The limits of Claude Code and Codex were tested offline with versions 2.1.358 and 0.179.0. Those of Antigravity come from its documentation. Claude Code also reaches folders you listed as additional directories in its settings, and Codex always gets your global `AGENTS.md`. Scheduled tasks run while DynamicNotch is open. One that was missed while the Mac slept is made up once.
 
 ## Performance
 
@@ -109,7 +128,9 @@ Measured over 25 seconds on an Apple M5 Pro with three displays and macOS 27.2.1
 - Mirroring menu bar Live Activities is experimental and off by default.
 - macOS accepts media commands for one player at a time. If another app is the one playing, its play button brings that app to the front instead. Music and Spotify are always controlled directly.
 - Notch sizes for Macs with a closed lid come from published measurements. The 15-inch Air has none yet and uses the default.
-- macOS keeps showing its own volume and brightness display as well.
+- The microphone of an iPhone cannot be muted by any Mac app. During a mute the notch switches to another microphone where possible and warns if you can still be heard.
+- Reminders added in the notch cannot repeat.
+- Without Accessibility access macOS shows its own volume and brightness display as well. It also does while the notch is open, for outputs without a volume control, and for brightness when an external display can be adjusted too.
 
 ## Credits
 

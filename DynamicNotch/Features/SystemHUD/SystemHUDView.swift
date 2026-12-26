@@ -23,6 +23,7 @@ struct SystemHUDView: View {
             label(pluggedIn ? "Charging" : percent <= 20 ? "Low Battery" : "On Battery",
                   pluggedIn ? "bolt.fill" : "battery.25percent", pluggedIn ? .green : percent <= 20 ? .red : .white)
         case .bluetooth(let name, let symbol, _, _): label(name, symbol, .white)
+        case .agent(let name, _): label(name, "sparkles", .purple)
         }
     }
 
@@ -31,6 +32,7 @@ struct SystemHUDView: View {
         case .volume(let level, let muted): LevelBar(level: muted ? 0 : level, tint: .white)
         case .brightness(let level): LevelBar(level: level, tint: .yellow)
         case .battery(let percent, _, let pluggedIn): Text("\(percent)%").foregroundStyle(pluggedIn ? .green : percent <= 20 ? .red : .white)
+        case .agent(_, let failed): Text(failed ? "Failed" : "Done").foregroundStyle(failed ? .red : .green)
         case .bluetooth(_, _, let battery, let connected):
             if let battery { Text("\(battery)%").foregroundStyle(battery <= 20 ? .red : .green) } else {
                 Text(connected ? "Connected" : "Disconnected").foregroundStyle(.secondary).minimumScaleFactor(0.8)

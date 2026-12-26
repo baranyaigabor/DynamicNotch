@@ -24,7 +24,7 @@ struct SplitBubbleView: View {
 
     var body: some View {
         if activity.kind == .recording { ScreenSharingPill() } else {
-            ActivityLeading(activity: activity)
+            Group { if activity.kind == .muted { MicMuteLeading(showsName: false) } else { ActivityLeading(activity: activity) } }
                 .font(.system(size: 12, weight: .semibold))
                 .frame(width: size, height: size)
                 .background(.black, in: .circle)
@@ -72,6 +72,8 @@ private struct ActivityLeading: View {
         case .media: ArtworkView(image: services.media.artwork, size: 22, radius: 6)
         case .recording: ScreenSharingPill()
         case .camera, .microphone: PrivacyDot(kind: activity.kind)
+        case .muted: MicMuteLeading()
+        case .agent: Image(systemName: "sparkles").foregroundStyle(.purple).accessibilityLabel("Agent working")
         case .timer: Image(systemName: activity.isRinging ? "bell.fill" : activity.isPaused ? "pause.fill" : "timer").foregroundStyle(.orange).accessibilityLabel("Timer")
         case .download: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue).accessibilityLabel("Downloading \(activity.title)")
         case .meeting: Label(activity.title, systemImage: "video.fill").foregroundStyle(.green).lineLimit(1).padding(.horizontal, 8)
@@ -90,8 +92,9 @@ private struct ActivityTrailing: View {
             WaveformView(isPlaying: !activity.isPaused && !services.power.isSuspended, isLowPower: services.power.isLowPower)
                 .frame(width: 21, height: 16)
                 .accessibilityHidden(true)
+        case .muted: MicMuteTrailing()
         case .camera, .microphone: EmptyView()
-        case .recording:
+        case .recording, .agent:
             if let start = activity.startedAt { Text(start, style: .timer).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         case .timer:
             if activity.isRinging {

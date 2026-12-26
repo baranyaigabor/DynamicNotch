@@ -42,6 +42,19 @@ enum Snapshots {
             shot("\(name)-timer-stop", geometry, services, folder) { $0.setActivities([ringing, media]) }
             services.timer.cancel()
             shot("\(name)-shelf", geometry, services, folder) { $0.expand(.shelf) }
+            shot("\(name)-agents", geometry, services, folder) { $0.expand(.agents) }
+            shot("\(name)-reminders", geometry, services, folder) { $0.expand(.reminders) }
+            services.microphone.loadPreview(inCall: true, muted: false)
+            shot("\(name)-mic-call", geometry, services, folder) { $0.expand(.home) }
+            services.microphone.loadPreview(inCall: true, muted: true)
+            shot("\(name)-mic-muted", geometry, services, folder) { $0.setActivities([Activity(kind: .muted)]) }
+            shot("\(name)-mic-muted-open", geometry, services, folder) { $0.expand(.home) }
+            services.microphone.loadPreview(inCall: true, muted: true, audibleDevice: "iPhone Microphone")
+            shot("\(name)-mic-audible", geometry, services, folder) { $0.setActivities([Activity(kind: .muted)]) }
+            shot("\(name)-mic-audible-open", geometry, services, folder) { $0.expand(.home) }
+            services.microphone.loadPreview(inCall: false, muted: false)
+            shot("\(name)-agent-running", geometry, services, folder) { $0.setActivities([Activity(kind: .agent, startedAt: .now - 42)]) }
+            shot("\(name)-agent-done", geometry, services, folder) { $0.present(.agent(name: "Antigravity", failed: false)) }
             let recording = Activity(kind: .recording, startedAt: .now)
             shot("\(name)-screen", geometry, services, folder) { $0.setActivities([recording]) }
             shot("\(name)-screen-media", geometry, services, folder) { $0.setActivities([recording, media]) }
@@ -198,6 +211,19 @@ extension AppServices {
             event("Design review", 23.5, 0.49, .systemBlue, link: "https://meet.google.com/abc"),
             event("Dinner", 19, 2, .systemOrange),
         ])
+        services.reminders.loadPreview([
+            ReminderItem(id: "1", title: "Send the invoice", due: day.addingTimeInterval(-15 * 3600), hasTime: true, list: "Work", color: NSColor.systemBlue.cgColor),
+            ReminderItem(id: "2", title: "Dentist", due: day.addingTimeInterval(9 * 3600), hasTime: true, list: "Personal", color: NSColor.systemOrange.cgColor),
+            ReminderItem(id: "3", title: "Water the plants", due: day, hasTime: false, list: "Home", color: NSColor.systemGreen.cgColor, isCompleted: true),
+            ReminderItem(id: "4", title: "Buy a birthday present and wrap it before the weekend", due: day, hasTime: false, list: "Home", color: NSColor.systemGreen.cgColor),
+        ])
+        services.agents.loadPreview([
+            AgentTask(prompt: "Compare the three cheapest flights to Lisbon", provider: .codex, status: .running, startedAt: .now - 42),
+            AgentTask(prompt: "Summarize today's Swift news", provider: .claude, schedule: .weekdays(hour: 8, minute: 30), nextRun: day.addingTimeInterval(32.5 * 3600)),
+            AgentTask(prompt: "Check my site for broken links", provider: .antigravity, status: .done, finishedAt: .now - 900,
+                      result: "All 48 links work. Two of them redirect: /docs and /blog. Update them to save visitors a round trip.", isUnread: true),
+            AgentTask(prompt: "Update the changelog", provider: .t3code, status: .failed, finishedAt: .now - 7200, result: "T3 Code is not running."),
+        ], availability: [.claude: .ready, .codex: .ready, .antigravity: .signedOut, .t3code: .missing])
         return services
     }
 

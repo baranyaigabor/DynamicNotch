@@ -73,7 +73,7 @@ struct NotchGeometry: Equatable {
         switch activity.kind {
         case .media: 44
         case .meeting: 112
-        case .bridged: 90
+        case .bridged, .muted: 90
         default: 62
         }
     }

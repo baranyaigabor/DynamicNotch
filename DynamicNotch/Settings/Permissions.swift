@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 enum SystemSettingsPane: String {
-    case calendars = "Privacy_Calendars", accessibility = "Privacy_Accessibility", bluetooth = "Privacy_Bluetooth", files = "Privacy_FilesAndFolders"
+    case calendars = "Privacy_Calendars", reminders = "Privacy_Reminders", accessibility = "Privacy_Accessibility", bluetooth = "Privacy_Bluetooth", files = "Privacy_FilesAndFolders"
     var url: URL { URL(string: "x-apple.systempreferences:com.apple.preference.security?\(rawValue)")! }
 }
 

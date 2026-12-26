@@ -13,12 +13,75 @@ private struct DeviceBox: @unchecked Sendable {
 @MainActor
 final class SystemHUDMonitor: NSObject {
     var onEvent: ((HUDType) -> Void)?
+    /// Whether the notch would show the change right now. If not, macOS keeps the key and shows its own display.
+    var canShow: (() -> Bool)?
+    private let keys = MediaKeyTap()
 
     func apply(volume: Bool, brightness: Bool, battery: Bool, bluetooth: Bool) {
         volume ? startVolume() : stopVolume()
         brightness ? startBrightness() : stopBrightness()
         battery ? startBattery() : stopBattery()
         bluetooth ? startBluetooth() : stopBluetooth()
+        keys.onPress = { [weak self] in self?.pressed($0) ?? false }
+        volume || brightness ? keys.start() : keys.stop()
+    }
+
+    // MARK: Keys
+
+    /// Does what macOS would do. Returns false where only macOS can.
+    private func pressed(_ press: MediaKeyPress) -> Bool {
+        let isUp = press.key == .volumeUp || press.key == .brightnessUp
+        switch press.key {
+        case .brightnessUp, .brightnessDown:
+            guard press.isDown else { return true }
+            guard let display = brightnessDisplay, canShow?() == true, let api = DisplayServices.shared,
+                  // With another adjustable display macOS decides which one the keys are for.
+                  !NSScreen.screens.compactMap(\.displayID).contains(where: { $0 != display && api.canChange($0) }),
+                  let level = api.brightness(display) else { return false }
+            let next = MediaKeyPress.step(Double(level), up: isUp, fine: press.isFine)
+            guard api.set(display, Float(next)) else { return false }
+            lastBrightness = Float(next)
+            onEvent?(.brightness(level: next))
+            return true
+        case .volumeUp, .volumeDown, .mute:
+            guard press.isDown else { playFeedback(inverted: press.invertsSound); return true }
+            guard deviceListener != nil, canShow?() == true, let device = AudioProperty.defaultOutput, let old = Self.volume(of: device),
+                  AudioProperty.isSettable(device, Self.volumeAddress) else { return false }
+            let canMute = AudioProperty.isSettable(device, Self.muteAddress)
+            var new = old
+            if press.key == .mute {
+                guard canMute else { return false }
+                if press.isRepeat { return true }
+                new.muted.toggle()
+            } else {
+                new = (MediaKeyPress.step(old.level, up: isUp, fine: press.isFine), false)
+                guard AudioProperty.set(device, Self.volumeAddress, Float32(new.level)) else { return false }
+            }
+            if canMute, new.muted != old.muted { AudioProperty.set(device, Self.muteAddress, UInt32(new.muted ? 1 : 0)) }
+            // Shown here, also at both ends where nothing changes. The listener then finds nothing new.
+            lastVolume = new
+            onEvent?(.volume(level: new.level, muted: new.muted || new.level == 0))
+            return true
+        }
+    }
+
+    #if DEBUG
+    func setKeys(_ isOn: Bool) { isOn ? keys.start() : keys.stop() }
+    var levels: String {
+        let volume = AudioProperty.defaultOutput.flatMap(Self.volume)?.level ?? -1
+        let brightness = brightnessDisplay.flatMap { DisplayServices.shared?.brightness($0) } ?? -1
+        return String(format: "v%.3f b%.3f", volume, brightness)
+    }
+    #endif
+
+    private lazy var feedback = NSSound(contentsOfFile: "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff", byReference: true)
+
+    /// "Play feedback when volume is changed" in System Settings.
+    private func playFeedback(inverted: Bool) {
+        let isOn = UserDefaults.standard.integer(forKey: "com.apple.sound.beep.feedback") == 1
+        guard isOn != inverted, lastVolume?.muted == false else { return }
+        feedback?.stop()
+        feedback?.play()
     }
 
     // MARK: Volume
@@ -211,6 +274,8 @@ private struct DisplayServices {
     typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     typealias Register = @convention(c) (CGDirectDisplayID, UnsafeRawPointer?, CFNotificationCallback) -> Int32
     typealias Unregister = @convention(c) (CGDirectDisplayID, UnsafeRawPointer?) -> Int32
+    typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
+    typealias CanChange = @convention(c) (CGDirectDisplayID) -> Bool
 
     static let shared: DisplayServices? = {
         guard let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY),
@@ -218,13 +283,19 @@ private struct DisplayServices {
               let register = dlsym(handle, "DisplayServicesRegisterForBrightnessChangeNotifications"),
               let unregister = dlsym(handle, "DisplayServicesUnregisterForBrightnessChangeNotifications") else { return nil }
         return DisplayServices(get: unsafeBitCast(get, to: Get.self), add: unsafeBitCast(register, to: Register.self),
-                               remove: unsafeBitCast(unregister, to: Unregister.self))
+                               remove: unsafeBitCast(unregister, to: Unregister.self),
+                               write: dlsym(handle, "DisplayServicesSetBrightness").map { unsafeBitCast($0, to: Set.self) },
+                               changeable: dlsym(handle, "DisplayServicesCanChangeBrightness").map { unsafeBitCast($0, to: CanChange.self) })
     }()
 
     let get: Get
     let add: Register
     let remove: Unregister
+    let write: Set?
+    let changeable: CanChange?
 
+    func set(_ display: CGDirectDisplayID, _ level: Float) -> Bool { write?(display, level) == 0 }
+    func canChange(_ display: CGDirectDisplayID) -> Bool { changeable?(display) ?? false }
     private func observer(_ display: CGDirectDisplayID) -> UnsafeRawPointer? { UnsafeRawPointer(bitPattern: UInt(display)) }
     func brightness(_ display: CGDirectDisplayID) -> Float? { var value: Float = 0; return get(display, &value) == 0 ? value : nil }
     func register(_ display: CGDirectDisplayID, _ callback: CFNotificationCallback) { _ = add(display, observer(display), callback) }

@@ -4,6 +4,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let services = AppServices()
+    private var signals: [DispatchSourceSignal] = []
 
     /// Plain AppKit entry point: the notch is the whole interface, there is no menu bar item.
     static func main() {
@@ -38,10 +39,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         NSApp.mainMenu = makeMenu()
+        quitCleanlyOnSignals()
         services.start()
         #if DEBUG
         if let state = UserDefaults.standard.string(forKey: "hold") { services.hold(state) }
         #endif
+    }
+
+    /// `killall` would otherwise leave microphones muted and agents running.
+    private func quitCleanlyOnSignals() {
+        signals = [SIGTERM, SIGINT].map { number in
+            // Handled below. Ignoring it instead would be inherited by every tool the app starts.
+            signal(number) { _ in }
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+            source.activate()
+            return source
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) { services.stop() }

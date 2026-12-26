@@ -28,6 +28,8 @@ final class NotchWindowController {
         machine.willTransition = { [weak self] in self?.prepareWindow(for: $0) }
         container.onHover = { [weak self] in self?.hoverChanged($0) }
         panel.onScroll = { [weak self] in self?.handleScroll($0) ?? false }
+        panel.onEditingEnd = { [weak self] in self?.editingEnded() }
+        machine.tabs = services.settings.tabs
         apply(windowSize(machine.state), for: machine.state)
         panel.orderFrontRegardless()
     }
@@ -64,6 +66,7 @@ final class NotchWindowController {
 
     /// Grow to the union before animating, shrink to the final size once it settled.
     private func prepareWindow(for next: NotchState) {
+        if !next.isExpanded, !isHidden { panel.releaseKeyboard() }
         let target = windowSize(next)
         let current = panel.frame.size
         apply(CGSize(width: max(target.width, current.width), height: max(target.height, current.height)), for: next)
@@ -104,8 +107,17 @@ final class NotchWindowController {
         } else if machine.state.isExpanded, !isDragging {
             schedule(after: 0.05) {
                 $0.container.syncHover()
-                if !$0.container.isInside { $0.machine.collapse() }
+                if !$0.container.isInside, !$0.panel.isEditing { $0.machine.collapse() }
             }
+        }
+    }
+
+    /// The pointer may leave while the user types. The notch closes once the typing is over.
+    private func editingEnded() {
+        guard machine.state.isExpanded, !isDragging else { return }
+        schedule(after: 0.05) {
+            $0.container.syncHover()
+            if !$0.container.isInside { $0.machine.collapse() }
         }
     }
 
@@ -152,10 +164,11 @@ final class NotchWindowController {
         if tab == .home, event.locationInWindow.x > panel.frame.width / 2 { return false }
         if horizontal, abs(scroll.width) > 40 {
             scrollHandled = true
-            let target: NotchTab = scroll.width < 0 ? .shelf : .home
+            let target = tab.neighbour(scroll.width < 0 ? 1 : -1, in: machine.tabs)
             if target != tab { Haptics.tap(settings); machine.expand(target) }
             return true
         }
+        if tab.scrolls, !horizontal { return false }
         if !horizontal, scroll.height < -40 {
             scrollHandled = true
             Haptics.tap(settings)

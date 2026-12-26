@@ -30,5 +30,7 @@
 	<string>Shows your upcoming events in the notch.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Shows the progress of running downloads in the notch.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Shows today's reminders in the notch and saves the ones you add.</string>
 </dict>
 </plist>
