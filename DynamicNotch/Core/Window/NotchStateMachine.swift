@@ -32,6 +32,8 @@ final class NotchStateMachine {
     private(set) var showsAura = true
     var geometry: NotchGeometry
     var lastTab: NotchTab = .home
+    /// What the right half of Home shows. Every opening starts with the calendar, or with a ringing timer.
+    var panel = HomePanel.calendar
 
     @ObservationIgnored private(set) var expandedTab: NotchTab?
     @ObservationIgnored private var hud: HUDType?
@@ -47,7 +49,7 @@ final class NotchStateMachine {
         if docked { return .siriAura }
         if let expanded { return .expanded(tab: expanded) }
         if let hud { return .hud(type: hud) }
-        let sorted = activities.sorted { $0.kind.priority > $1.kind.priority }
+        let sorted = activities.sorted { $0.priority > $1.priority }
         guard let first = sorted.first else { return .idle }
         return sorted.count > 1 ? .split(primary: first, secondary: sorted[1]) : .compact(primary: first)
     }
@@ -63,7 +65,9 @@ final class NotchStateMachine {
     var size: CGSize { geometry.size(for: state, auraWidth: auraWidth) }
 
     func expand(_ tab: NotchTab? = nil) {
-        let target = tab ?? lastTab
+        let rings = activities.contains(where: \.isRinging)
+        if expandedTab == nil { panel = rings ? .timer : .calendar }
+        let target = tab ?? (rings ? .home : lastTab)
         lastTab = target
         expandedTab = target
         hud = nil
@@ -72,7 +76,12 @@ final class NotchStateMachine {
 
     func collapse() { expandedTab = nil; refresh() }
 
-    func setActivities(_ new: [Activity]) { activities = new; refresh() }
+    func setActivities(_ new: [Activity]) {
+        // Already open while the timer ends: show it right there.
+        if expandedTab == .home, new.contains(where: \.isRinging), !activities.contains(where: \.isRinging) { panel = .timer }
+        activities = new
+        refresh()
+    }
 
     /// Transient feedback: one shot, 1.5 s, restarted by the next event.
     func present(_ type: HUDType) {

@@ -96,16 +96,16 @@ struct NotchRootView: View {
 
 private struct ExpandedView: View {
     @Environment(AppServices.self) private var services
-    let machine: NotchStateMachine
+    @Bindable var machine: NotchStateMachine
     let tab: NotchTab
-    @State private var panel = HomePanel.calendar
+    private var showsTimer: Bool { tab == .home && [.timer, .customTimer].contains(machine.panel) }
 
     var body: some View {
         VStack(spacing: 6) {
             header.frame(height: machine.geometry.headerHeight)
             ZStack {
                 switch tab {
-                case .home: HomeView(panel: $panel).transition(IslandTransition())
+                case .home: HomeView(panel: $machine.panel).transition(IslandTransition())
                 case .shelf: ShelfView().transition(IslandTransition())
                 }
             }
@@ -121,8 +121,8 @@ private struct ExpandedView: View {
                     .accessibilityAddTraits(item == tab ? .isSelected : [])
             }
             Spacer(minLength: machine.geometry.cameraWidth)
-            button("timer", "Timer", active: tab == .home && panel == .timer) {
-                panel = tab == .home && panel == .timer ? .calendar : .timer
+            button("timer", "Timer", active: showsTimer) {
+                machine.panel = showsTimer ? .calendar : .timer
                 machine.expand(.home)
             }
             button("gearshape.fill", "Settings", active: false) { machine.collapse(); services.showSettings() }

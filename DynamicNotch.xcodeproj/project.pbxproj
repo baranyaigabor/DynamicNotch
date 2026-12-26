@@ -15,6 +15,7 @@
 		0BD2846ED8035B8CF03B7A1D /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6076F37D248B806508271A5 /* LiveActivityManager.swift */; };
 		0D73B6355A61ADFEF2F51661 /* MenuBarAXBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986A990965286DE79F2F1AE0 /* MenuBarAXBridge.swift */; };
 		120E9BE7FB72F8B49E3F3363 /* DragMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D8E5E0FF12299B421E8FD26 /* DragMonitor.swift */; };
+		1441B6BF8FA1BE87754DEDEE /* TimerPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34C617D63E8548322B917002 /* TimerPanelView.swift */; };
 		1AA4E05B6D18065EB38D85F4 /* keys.m in Sources */ = {isa = PBXBuildFile; fileRef = F345B6F8718E4FF0C6186E28 /* keys.m */; };
 		1B45B0410F83BA6A762045F7 /* NowPlayingTest.h in Headers */ = {isa = PBXBuildFile; fileRef = 498FFA92298DDFDDDE1E9BE1 /* NowPlayingTest.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		1D99AD387B807F490EA11910 /* PowerStateMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BCA81F1652A79BDA47E7639 /* PowerStateMonitor.swift */; };
@@ -145,6 +146,7 @@
 		2FACD8D0310F584A6246ACB4 /* commands.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = commands.m; sourceTree = "<group>"; };
 		3206C187914A70996BC258DC /* stream.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = stream.m; sourceTree = "<group>"; };
 		335EB3955D0A283A582F7158 /* CampoDockingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampoDockingService.swift; sourceTree = "<group>"; };
+		34C617D63E8548322B917002 /* TimerPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerPanelView.swift; sourceTree = "<group>"; };
 		357DD43073DBD6F7F304FB40 /* TimerDone.caf */ = {isa = PBXFileReference; path = TimerDone.caf; sourceTree = "<group>"; };
 		44C359DB93A5B95D633A57F7 /* ServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceTests.swift; sourceTree = "<group>"; };
 		47CDE4ABF9186233B11293F4 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
@@ -326,6 +328,7 @@
 				580B3F669E5765324B22F714 /* MediaRemoteService.swift */,
 				47CDE4ABF9186233B11293F4 /* NowPlayingView.swift */,
 				5EC430682CA3B74642E86AD4 /* NumberWheel.swift */,
+				34C617D63E8548322B917002 /* TimerPanelView.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -814,6 +817,7 @@
 				0A2CFD91BB9B89B9264AB36C /* SystemHUDMonitor.swift in Sources */,
 				494BACD77C3D0EDE74A703AC /* SystemHUDView.swift in Sources */,
 				FBECD696D8563F7AEFCB522C /* TimerAlarm.swift in Sources */,
+				1441B6BF8FA1BE87754DEDEE /* TimerPanelView.swift in Sources */,
 				277352591D0CA9099A435F96 /* TimerService.swift in Sources */,
 				FA12256F1F8FB08B63A5B608 /* TrackpadActuator.swift in Sources */,
 				C2CA11F215C5F740A0419DB5 /* WaveformView.swift in Sources */,
