@@ -36,6 +36,12 @@ struct StateTests {
         #expect(room / 2 >= NotchGeometry.bubbleGap + ScreenSharingPill.size.width)
     }
 
+    @Test func barReachesBelowTheCameraHousing() {
+        let geometry = NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117), restingSize: CGSize(width: 185, height: 32))
+        #expect(geometry.size(for: .compact(primary: Activity(kind: .microphone))).height == 33)
+        #expect(geometry.size(for: .idle).height == 32)
+    }
+
     @MainActor @Test func windowGrowsBeforeTheStateChanges() {
         let machine = NotchStateMachine(geometry: Self.notch)
         var seen: [(NotchState, NotchState)] = []
@@ -123,19 +129,30 @@ struct StateTests {
         #expect(Haptics.isNewVisit(now: .now, lastExit: .distantPast))
     }
 
-    @Test func siriPhasesFollowTheCanvasAnimation() {
-        typealias Service = CampoDockingService
-        #expect(Service.nextPhase(.closed, isCanvas: true, isDismissed: false) == .opening)
-        #expect(Service.nextPhase(.opening, isCanvas: false, isDismissed: false) == .open)
-        // Typing makes the panel grow through the canvas. The glow has to stay.
-        #expect(Service.nextPhase(.open, isCanvas: true, isDismissed: false) == .resizing)
-        #expect(Service.nextPhase(.resizing, isCanvas: false, isDismissed: false) == .open)
-        #expect(Service.nextPhase(.open, isCanvas: true, isDismissed: true) == .closing)
-        #expect(Service.nextPhase(.resizing, isCanvas: true, isDismissed: true) == .closing)
-        // Escape can also just clear the text, without a canvas.
-        #expect(Service.nextPhase(.open, isCanvas: false, isDismissed: true) == .open)
-        // Closing reports the canvas several times and must not open again.
-        #expect(Service.nextPhase(.closing, isCanvas: true, isDismissed: false) == .closing)
+    /// Opacities as Siri's window reported them.
+    private func fades(_ opacities: [Double]) -> [Bool] {
+        var fade = PanelFade()
+        return opacities.map { fade.add($0); return fade.isFading }
+    }
+
+    @Test func openingPanelIsNeverFading() {
+        // Rises at once, then dips a little while the content settles.
+        #expect(!fades([0, 0.16, 0.34, 0.62, 0.78, 0.96, 1, 0.99, 0.9899, 0.995, 1]).contains(true))
+    }
+
+    @Test func closingPanelFadesFromTheFirstFrames() {
+        // It flickers up to one percent at the very end, which is no new opening.
+        #expect(fades([1, 0.94, 0.75, 0.38, 0.04, 0, 0.004, 0.0101, 0]) == [false] + Array(repeating: true, count: 8))
+    }
+
+    @Test func resizingPanelKeepsTheGlow() {
+        #expect(!fades([1, 1, 1, 1]).contains(true))
+    }
+
+    @Test func panelCanReopenWhileItFades() {
+        #expect(fades([1, 0.7, 0.3, 0.45, 0.8]) == [false, true, true, false, false])
+        // Dismissed before it was fully there.
+        #expect(fades([0.2, 0.6, 0.4]) == [false, false, true])
     }
 
     @Test func slideStartsFastAndEndsExactly() {

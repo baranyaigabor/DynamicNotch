@@ -105,6 +105,8 @@ final class NotchStateMachine {
     }
 
     static var closing: Animation { .spring(response: 0.22, dampingFraction: 1) }
+    /// As long as Siri takes to fade its panel in and out.
+    static let glow = Animation.easeOut(duration: 0.11)
 
     var size: CGSize { geometry.size(for: state) }
 
