@@ -105,16 +105,18 @@ struct DayWheel: View {
 
     private func cell(_ index: Int) -> some View {
         let day = DayIndex.date(at: index), isToday = day == calendar.today, isSelected = index == centered
+        // The colors of Apple's Calendar: today is red, any other selected day white.
+        let number: Color = isSelected ? (isToday ? .white : .black) : isToday ? .red : Calendar.current.isDateInWeekend(day) ? .secondary : .primary
         return Button { move(to: index) } label: {
             VStack(spacing: 2) {
                 Text(day, format: .dateTime.weekday(.narrow))
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(isSelected ? .primary : .secondary)
                 Text(day, format: .dateTime.day())
-                    .font(.system(size: 12, weight: isToday || isSelected ? .bold : .regular))
+                    .font(.system(size: 13, weight: isToday || isSelected ? .semibold : .regular).monospacedDigit())
+                    .foregroundStyle(number)
                     .frame(width: 24, height: 24)
-                    .background(isToday ? Color.blue : .white.opacity(isSelected ? 0.2 : 0), in: .circle)
-                    .overlay { Circle().strokeBorder(.white.opacity(isToday && isSelected ? 0.7 : 0), lineWidth: 1.5) }
+                    .background { Circle().fill(isToday ? Color.red : .white).opacity(isSelected ? 1 : 0).scaleEffect(isSelected ? 1 : 0.6) }
             }
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
