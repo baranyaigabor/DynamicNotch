@@ -82,20 +82,6 @@ final class ShelfStore {
 }
 
 @MainActor
-enum FileDrop {
-    static func urls(from providers: [NSItemProvider]) async -> [URL] {
-        var urls: [URL] = []
-        for provider in providers {
-            let data: Data? = await withCheckedContinuation { continuation in
-                _ = provider.loadDataRepresentation(for: .fileURL) { @Sendable data, _ in continuation.resume(returning: data) }
-            }
-            if let data, let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL { urls.append(url) }
-        }
-        return urls
-    }
-}
-
-@MainActor
 final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSource {
     static let shared = QuickLookController()
     private var url: URL?

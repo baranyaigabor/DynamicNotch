@@ -137,7 +137,7 @@ final class NotchStateMachine {
 
     func collapse() { expandedTab = nil; refresh() }
 
-    /// First shrinks into the resting notch and then slides out over the edge. Comes back the other way round:
+    /// Shrinks towards the resting notch while it already slides out over the edge. Comes back the other way round:
     /// down, and then open to what is going on.
     func tuck(_ tucked: Bool) {
         guard tucked != isTucked else { return }
@@ -153,9 +153,9 @@ final class NotchStateMachine {
         refresh()
         // In a step of its own: two animations started together would run as one.
         slideTask = Task { [weak self] in
-            if !isResting, !isCalm { try? await Task.sleep(for: .milliseconds(150)) }
+            if !isResting, !isCalm { try? await Task.sleep(for: .milliseconds(40)) }
             guard !Task.isCancelled, let self else { return }
-            withAnimation(isCalm ? .easeOut(duration: 0.15) : .easeIn(duration: 0.18)) { self.isAway = true }
+            withAnimation(isCalm ? .easeOut(duration: 0.15) : .easeIn(duration: 0.2)) { self.isAway = true }
         }
     }
 

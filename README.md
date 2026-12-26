@@ -94,7 +94,7 @@ Everything is optional. Without a permission only that feature is missing.
 | Downloads folder | Download progress |
 | Automation | Control of Music and Spotify while macOS directs media keys elsewhere |
 
-The app itself uses the network only for **Lyrics**, off by default. When on, it sends the title, artist, album and length of songs from music apps to [lrclib.net](https://lrclib.net). Browser titles are never sent. Camera and microphone indicators read only the "in use" flag and never open the device.
+The app itself uses the network only for **Lyrics**, off by default. When on, it sends the title, artist, album and length of songs from music apps to [lrclib.net](https://lrclib.net). Who sings which line comes from the public [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) on GitHub: its list of songs is fetched once a week and searched on the Mac, then only the file of a song found there is loaded. Browser titles are never sent. Camera and microphone indicators read only the "in use" flag and never open the device.
 
 ## Agents and your accounts
 

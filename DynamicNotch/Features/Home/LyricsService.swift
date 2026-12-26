@@ -12,6 +12,8 @@ final class LyricsService {
     struct LyricLine: Equatable, Sendable {
         let time: Double
         let text: String
+        /// Sung by the second of two singers, so it stands on the right.
+        var isSecond = false
     }
 
     /// Returns the HTTP status and body. Throws only when no answer arrived.
@@ -36,8 +38,12 @@ final class LyricsService {
         "com.apple.Music", "com.spotify.client", "com.tidal.desktop", "com.deezer.deezer-desktop",
     ]
 
-    init(fetch: @escaping Fetch = LyricsService.liveFetch) {
+    @ObservationIgnored private let sides: LyricSides?
+
+    /// Without `sides` all lines stay on the left.
+    init(fetch: @escaping Fetch = LyricsService.liveFetch, sides: LyricSides? = nil) {
         self.fetch = fetch
+        self.sides = sides
     }
 
     /// Call on every media or setting change. Does work only when the track or the switch changes.
@@ -61,11 +67,15 @@ final class LyricsService {
         }
         state = .loading
         let query = Query(title: item.title, artist: item.artist, album: item.album, duration: item.duration)
-        let fetch = self.fetch
+        let fetch = self.fetch, sides = self.sides
         task = Task { [weak self] in
             let result = await Self.lookup(query, fetch: fetch)
             guard let self, !Task.isCancelled else { return }
             self.finish(key, result)
+            // The words are there already, who sings them may take a moment longer.
+            guard case .synced(let lines) = result, let known = await sides?.lines(title: item.title, artist: item.artist),
+                  let placed = LyricSides.apply(known, to: lines), !Task.isCancelled else { return }
+            self.finish(key, .synced(placed))
         }
     }
 
@@ -73,7 +83,6 @@ final class LyricsService {
     private func finish(_ key: Key, _ result: State?) {
         if let result { remember(key, result) }
         guard current == key else { return }   // Stale: the track or the switch changed meanwhile.
-        task = nil
         state = result ?? .unavailable         // Shown as "No lyrics"; the next change retries.
     }
 
