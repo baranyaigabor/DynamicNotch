@@ -26,13 +26,13 @@ final class TimerAlarm {
             var start = clock.now
             for _ in 0..<Self.rings {
                 for pulse in 0..<Self.pulses {
-                    await trackpads?.pulse()
+                    await trackpads?.pulse(.alarm)
                     try? await clock.sleep(until: start + Self.step * (pulse + 1))
                     if Task.isCancelled { return }
                 }
                 self?.player?.currentTime = 0
                 self?.player?.play()
-                await trackpads?.pulse()
+                await trackpads?.pulse(.alarm)
                 start += Self.period
                 try? await clock.sleep(until: start)
                 if Task.isCancelled { return }

@@ -151,7 +151,7 @@ final class AppServices {
         for _ in 0..<2 {
             let trackpads = TrackpadActuator(), start = clock.now
             let count = await trackpads.open()
-            print("TIMER opened", count, "trackpads in", clock.now - start, "accepted", await trackpads.pulse())
+            print("TIMER opened", count, "trackpads in", clock.now - start, "accepted", await trackpads.pulse(.alarm))
         }
         timer.start(seconds: 1)
         try? await clock.sleep(for: .milliseconds(2_300))

@@ -45,7 +45,7 @@ struct NumberWheel: View {
                 guard isSettled, row != centered, (0..<rows).contains(row) else { return }
                 centered = row
                 value = row % count
-                Haptics.tap(services.settings)
+                Haptics.detent(services.settings)
             }
             .frame(width: 62, height: Self.rowHeight * 3)
             .mask {
