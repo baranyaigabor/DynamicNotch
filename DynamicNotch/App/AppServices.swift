@@ -93,6 +93,7 @@ final class AppServices {
         settings.calendar ? calendar.start() : calendar.stop()
         if awake { calendar.refresh() }
         settings.privacyIndicators && awake ? privacy.start() : privacy.stop()
+        privacy.watchesScreen = settings.screenIndicator && awake
         settings.downloads && awake ? downloads.start() : downloads.stop()
         settings.opensOnDrag && awake ? drag.start() : drag.stop()
         settings.hidesInFullscreen ? fullscreen.start() : fullscreen.stop()

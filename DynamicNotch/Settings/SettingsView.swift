@@ -128,7 +128,11 @@ private struct ActivitySettings: View {
         @Bindable var settings = services.settings
         Form {
             Section("Live Activities") {
-                Toggle("Camera, microphone and screen recording", isOn: $settings.privacyIndicators)
+                Toggle("Camera and microphone", isOn: $settings.privacyIndicators)
+                Toggle(isOn: $settings.screenIndicator) {
+                    Text("Screen sharing")
+                    Text("macOS always shows its own button in the menu bar too.")
+                }
                 Toggle("Downloads", isOn: $settings.downloads)
                 Toggle(isOn: $settings.menuBarBridge) {
                     Text("Live Activities from the menu bar")
