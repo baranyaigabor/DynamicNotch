@@ -73,7 +73,7 @@ private struct ActivityLeading: View {
         case .recording: ScreenSharingPill()
         case .camera, .microphone: PrivacyDot(kind: activity.kind)
         case .muted: MicMuteLeading()
-        case .agent: Image(systemName: "sparkles").foregroundStyle(.purple).accessibilityLabel("Agent working")
+        case .agent: Image(symbol: AppSymbol.agent).foregroundStyle(.purple).accessibilityLabel("Agent working")
         case .timer: Image(systemName: activity.isRinging ? "bell.fill" : activity.isPaused ? "pause.fill" : "timer").foregroundStyle(.orange).accessibilityLabel("Timer")
         case .download: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue).accessibilityLabel("Downloading \(activity.title)")
         case .meeting: Label(activity.title, systemImage: "video.fill").foregroundStyle(.green).lineLimit(1).padding(.horizontal, 8)

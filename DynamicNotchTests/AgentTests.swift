@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import DynamicNotch
@@ -52,6 +53,33 @@ struct AgentScheduleTests {
         #expect(AgentTask.Schedule.once(when).nextRun(after: when - 1, calendar: calendar()) == when)
         #expect(AgentTask.Schedule.once(when).nextRun(after: when, calendar: calendar()) == nil)
         #expect(AgentTask.Schedule.now.nextRun(after: when, calendar: calendar()) == nil)
+    }
+}
+
+struct AgentScheduleSummaryTests {
+    /// Saturday, 14:51.
+    private let now = date(2026, 12, 26, 14, 51)
+
+    private func parts(_ schedule: AgentTask.Schedule) -> AgentScheduleSummary.Parts {
+        var calendar = calendar()
+        calendar.locale = Locale(identifier: "en_US")
+        return AgentScheduleSummary.parts(schedule, now: now, calendar: calendar)
+    }
+
+    @Test func saysWhenTheTaskReallyRuns() {
+        #expect(parts(.weekly(weekday: 7, hour: 20, minute: 0)).primary.hasPrefix("Every Saturday at "))
+        #expect(parts(.weekly(weekday: 7, hour: 20, minute: 0)).secondary == "next in 5 hours")
+        // Already over today, so a week from now.
+        #expect(parts(.weekly(weekday: 7, hour: 14, minute: 0)).secondary == "next in 7 days")
+        #expect(parts(.daily(hour: 15, minute: 0)).secondary == "next in 9 min")
+        // Saturday's next weekday is Monday.
+        #expect(parts(.weekdays(hour: 14, minute: 51)).secondary == "next in 2 days")
+        #expect(parts(.once(date(2026, 12, 27, 9))).primary.hasPrefix("Tomorrow at "))
+        #expect(parts(.once(date(2026, 12, 26, 14))).primary == "That time has passed")
+    }
+
+    @Test(arguments: AppSymbol.all) func theAppsOwnSymbolsExistAndTakeATint(name: String) throws {
+        #expect(try #require(AppSymbol.image(name)).isTemplate)
     }
 }
 

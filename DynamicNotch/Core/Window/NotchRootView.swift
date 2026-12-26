@@ -156,7 +156,7 @@ private struct ExpandedView: View {
 
     private func button(_ symbol: String, _ label: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(symbol: symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(active ? .white : .secondary)
                 .frame(width: 34, height: 24)

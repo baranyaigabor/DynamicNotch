@@ -6,7 +6,7 @@ enum NotchTab: String, CaseIterable, Equatable {
     var symbol: String {
         switch self {
         case .home: "house.fill"
-        case .agents: "sparkles"
+        case .agents: AppSymbol.agent
         case .reminders: "checklist"
         case .shelf: "tray.full.fill"
         }

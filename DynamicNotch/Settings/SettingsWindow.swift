@@ -19,7 +19,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             host.title = pane.title
             let item = NSTabViewItem(viewController: host)
             item.label = pane.title
-            item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: nil)
+            item.image = AppSymbol.image(pane.symbol)
             tabs.addTabViewItem(item)
         }
         window = NSWindow(contentViewController: tabs)

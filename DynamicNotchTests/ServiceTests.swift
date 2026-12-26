@@ -71,7 +71,7 @@ struct CalendarTests {
 
 struct SettingsPaneTests {
     @Test(arguments: SettingsPane.allCases) func everyPaneHasASymbol(pane: SettingsPane) {
-        #expect(NSImage(systemSymbolName: pane.symbol, accessibilityDescription: nil) != nil)
+        #expect(AppSymbol.image(pane.symbol) != nil)
     }
 }
 

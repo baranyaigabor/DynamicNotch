@@ -59,7 +59,7 @@ struct AgentTaskRow: View {
     @ViewBuilder private var statusIndicator: some View {
         switch task.status {
         case .running:
-            Image(systemName: "sparkles")
+            Image(symbol: AppSymbol.agent)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.purple)
         case .waiting:
