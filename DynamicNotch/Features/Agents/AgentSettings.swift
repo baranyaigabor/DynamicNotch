@@ -1,0 +1,67 @@
+import SwiftUI
+
+struct AgentSettings: View {
+    @Environment(AppServices.self) private var services
+
+    var body: some View {
+        @Bindable var settings = services.settings
+        Form {
+            Section { Toggle("Show the Agents tab", isOn: $settings.agents) }
+            Section {
+                ForEach(AgentProvider.allCases) { row($0) }
+            } header: {
+                Text("Tools")
+            } footer: {
+                Text("DynamicNotch only starts the official tools installed on this Mac, with the sign-in they already have, and never reads or stores your passwords, tokens or API keys.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .task(id: settings.agents) { await services.agents.refreshAvailability() }
+    }
+
+    private func row(_ provider: AgentProvider) -> some View {
+        LabeledContent {
+            if services.agents.customPaths[provider] != nil {
+                Button("Use Default") { services.agents.setCustomPath(nil, for: provider) }
+            }
+            Button("Choose…") { choose(provider) }
+        } label: {
+            Text(provider.title)
+            Text(state(provider))
+            if let limit = limit(provider) { Text(limit) }
+        }
+    }
+
+    /// What the user would not expect from the hints in the notch.
+    private func limit(_ provider: AgentProvider) -> String? {
+        switch provider {
+        case .claude: "Also reaches folders listed as additional directories in its own settings."
+        case .codex: "Always gets your global AGENTS.md instructions."
+        case .antigravity: "Is asked to keep to the limits of a task. They cannot be enforced from here."
+        case .t3code: "Follows its own permission settings, so read only cannot be enforced."
+        }
+    }
+
+    private func state(_ provider: AgentProvider) -> String {
+        let path = (services.agents.executables[provider] ?? services.agents.customPaths[provider]).map { ($0.path as NSString).abbreviatingWithTildeInPath }
+        return switch services.agents.availability[provider] {
+        case .ready: "Ready · \(path ?? "")"
+        case .signedOut: "Signed out. \(provider.signInHint)"
+        case .missing: path.map { "Nothing to run at \($0)." } ?? "Not found. Choose where it is installed."
+        case .checking, nil: "Checking…"
+        }
+    }
+
+    private func choose(_ provider: AgentProvider) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        // The tools usually live in hidden folders such as ~/.local/bin.
+        panel.showsHiddenFiles = true
+        // The link stays valid when the tool updates itself, its target would not.
+        panel.resolvesAliases = false
+        panel.message = "Choose the \(provider.title) command line tool."
+        if panel.runModal() == .OK, let url = panel.url { services.agents.setCustomPath(url, for: provider) }
+    }
+}
