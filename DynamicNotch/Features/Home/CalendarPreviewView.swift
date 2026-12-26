@@ -22,7 +22,7 @@ struct CalendarPreviewView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 8) {
                     monthLabel
-                    DayWheel(today: calendar.today)
+                    DayWheel(day: Bindable(calendar).selectedDay, today: calendar.today)
                 }
                 eventList
                     .id(calendar.loadedDay)
