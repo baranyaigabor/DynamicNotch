@@ -179,6 +179,7 @@ final class NotchWindowController {
         }
         // The right half of Home scrolls by itself: days sideways, events up and down.
         if tab == .home, event.locationInWindow.x > panel.frame.width / 2 { return false }
+        if tab == .agents, machine.ownsSwipes { return false }
         if horizontal, abs(scroll.width) > 40 {
             scrollHandled = true
             let target = tab.neighbour(scroll.width < 0 ? 1 : -1, in: machine.tabs)

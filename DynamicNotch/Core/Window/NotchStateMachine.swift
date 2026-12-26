@@ -78,6 +78,8 @@ final class NotchStateMachine {
     var lastTab: NotchTab = .home
     /// Tabs that are turned on, in display order.
     var tabs = NotchTab.allCases { didSet { if let tab = expandedTab, !tabs.contains(tab) { expand(.home) } } }
+    /// A panel in the Agents tab turns by sideways swipes itself, so they must not switch tabs.
+    var ownsSwipes = false
     /// What the right half of Home shows. Every opening starts with the calendar, or with a ringing timer.
     var panel = HomePanel.calendar
 

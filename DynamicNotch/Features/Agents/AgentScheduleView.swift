@@ -11,32 +11,28 @@ struct AgentScheduleView: View {
     @State private var kind: Kind
     @State private var hour: Int
     @State private var minute: Int
-    @State private var dayOffset: Int
-    @State private var weekPage: Int
-    @State private var weekday: Int
-    @State private var dayDragActive = false
-    @State private var hoveredOnceOffset: Int?
-    @State private var hoveredWeekday: Int?
+    @State private var day: Date
+    @State private var days: Set<Int>
+    /// While the button is down: whether the days passed over are being added or taken away.
+    @State private var adds: Bool?
+    @State private var hoveredDay: Int?
 
     enum Kind: Int, CaseIterable, Identifiable {
-        case now, once, daily, weekdays, weekly
+        case now, once, daily, weekly
         var id: Self { self }
         var title: String {
             switch self {
             case .now: "Now"
             case .once: "Once"
             case .daily: "Daily"
-            case .weekdays: "Weekdays"
             case .weekly: "Weekly"
             }
         }
         var weight: CGFloat {
             switch self {
-            case .now: 0.96
-            case .once: 1.00
-            case .daily: 1.00
-            case .weekdays: 1.44
-            case .weekly: 1.16
+            case .now: 0.94
+            case .once, .daily: 1
+            case .weekly: 1.1
             }
         }
     }
@@ -51,9 +47,9 @@ struct AgentScheduleView: View {
         var initialKind: Kind = .now
         var initialHour = calendar.component(.hour, from: nextHour)
         var initialMinute = 0
-        var initialWeekday = calendar.component(.weekday, from: reference)
+        var initialDays: Set<Int> = [calendar.component(.weekday, from: reference)]
         // Late in the evening the next full hour is already tomorrow.
-        var initialDayOffset = calendar.isDate(nextHour, inSameDayAs: reference) ? 0 : 1
+        var initialDay = calendar.startOfDay(for: nextHour)
 
         switch schedule.wrappedValue {
         case .now:
@@ -62,21 +58,14 @@ struct AgentScheduleView: View {
             initialKind = .once
             initialHour = calendar.component(.hour, from: date)
             initialMinute = calendar.component(.minute, from: date)
-            let start = calendar.startOfDay(for: reference)
-            let target = calendar.startOfDay(for: date)
-            let diff = calendar.dateComponents([.day], from: start, to: target).day ?? 0
-            initialDayOffset = max(0, diff)
+            initialDay = max(calendar.startOfDay(for: date), calendar.startOfDay(for: reference))
         case .daily(let h, let m):
             initialKind = .daily
             initialHour = h
             initialMinute = m
-        case .weekdays(let h, let m):
-            initialKind = .weekdays
-            initialHour = h
-            initialMinute = m
-        case .weekly(let w, let h, let m):
+        case .days(let saved, let h, let m):
             initialKind = .weekly
-            initialWeekday = w
+            initialDays = saved
             initialHour = h
             initialMinute = m
         }
@@ -84,9 +73,8 @@ struct AgentScheduleView: View {
         _kind = State(initialValue: initialKind)
         _hour = State(initialValue: initialHour)
         _minute = State(initialValue: initialMinute)
-        _dayOffset = State(initialValue: initialDayOffset)
-        _weekPage = State(initialValue: initialDayOffset / 7)
-        _weekday = State(initialValue: initialWeekday)
+        _day = State(initialValue: initialDay)
+        _days = State(initialValue: initialDays)
     }
 
     var body: some View {
@@ -108,7 +96,6 @@ struct AgentScheduleView: View {
             return .handled
         }
         .onKeyPress(.return) {
-            guard !isPast else { return .handled }
             confirm()
             return .handled
         }
@@ -150,11 +137,11 @@ struct AgentScheduleView: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
             if kind == .once {
-                Text(selectedOnceDate, format: .dateTime.month(.abbreviated).year())
+                Text(day, format: .dateTime.month(.abbreviated).year())
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selectedOnceDate)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: day)
             }
         }
         .frame(height: 16)
@@ -166,13 +153,12 @@ struct AgentScheduleView: View {
         case .now:
             nowCallout
         case .once:
-            onceDayStrip
+            // The calendar's own wheel, so it turns and taps the same way.
+            DayWheel(day: $day, today: Calendar.current.startOfDay(for: .now), startsToday: true)
         case .daily:
-            cadenceStrip(activeWeekdays: Set(1...7))
-        case .weekdays:
-            cadenceStrip(activeWeekdays: Set(2...6))
+            everyDay
         case .weekly:
-            weeklyDayStrip
+            weekStrip
         }
     }
 
@@ -192,197 +178,74 @@ struct AgentScheduleView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
-    // MARK: Day Strips (Calendar-matched cells, no horizontal ScrollView)
+    // MARK: Days of the week
 
     private var orderedWeekdays: [Int] {
         let first = Calendar.current.firstWeekday
         return (0..<7).map { ((first - 1 + $0) % 7) + 1 }
     }
 
-    private var onceDayStrip: some View {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        let offsets = (0..<7).map { weekPage * 7 + $0 }
-        return HStack(spacing: 0) {
-            weekArrow("chevron.left", label: "Previous week", enabled: weekPage > 0) {
-                guard weekPage > 0 else { return }
-                Haptics.tap(services.settings)
-                weekPage -= 1
-                dayOffset = max(0, dayOffset - 7)
-            }
-            GeometryReader { geo in
-                HStack(spacing: 0) {
-                    ForEach(offsets, id: \.self) { offset in
-                        let day = calendar.date(byAdding: .day, value: offset, to: today) ?? today
-                        onceDayCell(offset: offset, day: day, isToday: offset == 0, isSelected: dayOffset == offset)
-                    }
-                }
-                .contentShape(.rect)
-                .gesture(dayStripGesture(width: geo.size.width, values: offsets, current: { dayOffset }) { dayOffset = $0 })
-            }
-            weekArrow("chevron.right", label: "Next week", enabled: weekPage < 52) {
-                guard weekPage < 52 else { return }
-                Haptics.tap(services.settings)
-                weekPage += 1
-                dayOffset += 7
-            }
+    /// Any number of days. Pressing one switches it, and dragging on does the same to the days passed over.
+    private var weekStrip: some View {
+        HStack(spacing: 0) {
+            ForEach(orderedWeekdays, id: \.self, content: weekdayCell)
         }
+        .contentShape(.rect)
+        .overlay {
+            GeometryReader { geometry in
+                Color.clear.contentShape(.rect).gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                    let index = Int(value.location.x / max(geometry.size.width, 1) * 7)
+                    paint(orderedWeekdays[min(max(index, 0), 6)])
+                }.onEnded { _ in adds = nil })
+                .onContinuousHover { phase in
+                    guard case .active(let point) = phase else { return hoveredDay = nil }
+                    hoveredDay = orderedWeekdays[min(max(Int(point.x / max(geometry.size.width, 1) * 7), 0), 6)]
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
     }
 
-    private func onceDayCell(offset: Int, day: Date, isToday: Bool, isSelected: Bool) -> some View {
-        // Matches DayWheel: today is red, any other selected day white.
-        let isHovered = hoveredOnceOffset == offset && !isSelected
-        let numberColor: Color = isSelected ? (isToday ? .white : .black)
-            : isToday ? .red
-            : Calendar.current.isDateInWeekend(day) ? .secondary : .primary
-        return VStack(spacing: 2) {
-            Text(day, format: .dateTime.weekday(.narrow))
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(isSelected ? .primary : .secondary)
-            Text(day, format: .dateTime.day())
-                .font(.system(size: 13, weight: isToday || isSelected ? .semibold : .regular).monospacedDigit())
-                .foregroundStyle(numberColor)
-                .frame(width: 24, height: 24)
-                .background {
-                    Circle()
-                        .fill(isSelected ? (isToday ? Color.red : .white) : .white.opacity(isHovered ? 0.11 : 0))
-                        .scaleEffect(isSelected || isHovered ? 1 : (reduceMotion ? 1 : 0.6))
-                }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onHover { hovering in
-            hoveredOnceOffset = hovering ? offset : (hoveredOnceOffset == offset ? nil : hoveredOnceOffset)
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isSelected)
-        .accessibilityElement()
-        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction {
-            if offset != dayOffset {
-                Haptics.tap(services.settings)
-                dayOffset = offset
+    private func weekdayCell(_ weekday: Int) -> some View {
+        let isSelected = days.contains(weekday), isWeekend = weekday == 1 || weekday == 7
+        return Text(Calendar.current.veryShortWeekdaySymbols[weekday - 1])
+            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+            .foregroundStyle(isSelected ? AnyShapeStyle(.black) : isWeekend ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+            .frame(width: 26, height: 26)
+            .background(isSelected ? .white : .white.opacity(hoveredDay == weekday ? 0.16 : 0.08), in: .circle)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isSelected)
+            .accessibilityElement()
+            .accessibilityLabel(Calendar.current.weekdaySymbols[weekday - 1])
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction {
+                paint(weekday)
+                adds = nil
             }
-        }
     }
 
-    private var weeklyDayStrip: some View {
-        let calendar = Calendar.current
-        let symbols = calendar.veryShortWeekdaySymbols
-        let fullNames = calendar.weekdaySymbols
-        let days = orderedWeekdays
-        return HStack(spacing: 0) {
-            Color.clear.frame(width: 24)
-            GeometryReader { geo in
-                HStack(spacing: 0) {
-                    ForEach(days, id: \.self) { day in
-                        let isSelected = weekday == day
-                        let isHovered = hoveredWeekday == day && !isSelected
-                        let isWeekend = day == 1 || day == 7
-                        let foreground: Color = isSelected ? .black : (isWeekend ? .secondary : .primary)
-                        Text(symbols[day - 1])
-                            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                            .foregroundStyle(foreground)
-                            .frame(width: 24, height: 24)
-                            .background {
-                                Circle()
-                                    .fill(isSelected ? .white : .white.opacity(isHovered ? 0.13 : 0.06))
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .onHover { hovering in
-                                hoveredWeekday = hovering ? day : (hoveredWeekday == day ? nil : hoveredWeekday)
-                            }
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isSelected)
-                            .accessibilityElement()
-                            .accessibilityLabel(fullNames[day - 1])
-                            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-                            .accessibilityAction {
-                                if weekday != day {
-                                    Haptics.tap(services.settings)
-                                    weekday = day
-                                }
-                            }
-                    }
-                }
-                .contentShape(.rect)
-                .gesture(dayStripGesture(width: geo.size.width, values: days, current: { weekday }) { weekday = $0 })
-            }
-            Color.clear.frame(width: 24)
-        }
+    private func paint(_ weekday: Int) {
+        let isPress = adds == nil, adding = adds ?? !days.contains(weekday)
+        adds = adding
+        guard days.contains(weekday) != adding else { return }
+        if adding { days.insert(weekday) } else { days.remove(weekday) }
+        isPress ? Haptics.tap(services.settings) : Haptics.detent(services.settings)
     }
 
-    /// One band over the days instead of circles: this is a span to read, not a row of buttons.
-    private func cadenceStrip(activeWeekdays: Set<Int>) -> some View {
-        let symbols = Calendar.current.veryShortWeekdaySymbols, days = orderedWeekdays
-        return HStack(spacing: 0) {
-            Color.clear.frame(width: 24)
-            HStack(spacing: 0) {
-                ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                    let isActive = activeWeekdays.contains(day)
-                    let starts = index == 0 || !activeWeekdays.contains(days[index - 1])
-                    let ends = index == days.count - 1 || !activeWeekdays.contains(days[index + 1])
-                    Text(symbols[day - 1])
-                        .font(.system(size: 13, weight: isActive ? .medium : .regular))
-                        .foregroundStyle(.white.opacity(isActive ? 0.9 : 0.3))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 26)
-                        .background {
-                            if isActive {
-                                UnevenRoundedRectangle(topLeadingRadius: starts ? 13 : 0, bottomLeadingRadius: starts ? 13 : 0,
-                                                       bottomTrailingRadius: ends ? 13 : 0, topTrailingRadius: ends ? 13 : 0, style: .continuous)
-                                    .fill(.white.opacity(0.13))
-                            }
-                        }
-                }
+    /// One band instead of circles: this is a span to read, not a row of buttons.
+    private var everyDay: some View {
+        HStack(spacing: 0) {
+            ForEach(orderedWeekdays, id: \.self) { weekday in
+                Text(Calendar.current.veryShortWeekdaySymbols[weekday - 1]).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+                    .frame(maxWidth: .infinity)
             }
-            Color.clear.frame(width: 24)
         }
+        .frame(height: 26)
+        .background(.white.opacity(0.13), in: .capsule)
+        .padding(.horizontal, 16)
         .frame(maxHeight: .infinity)
         .accessibilityHidden(true)
-    }
-
-    /// Click fires `Haptics.tap` once on real change; dragging across cells fires `Haptics.detent` per cell crossed.
-    private func dayStripGesture<Value: Equatable>(
-        width: CGFloat,
-        values: [Value],
-        current: @escaping () -> Value,
-        set: @escaping (Value) -> Void
-    ) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                guard width > 0, !values.isEmpty else { return }
-                if abs(value.translation.width) > 4 { dayDragActive = true }
-                guard dayDragActive else { return }
-                let idx = max(0, min(values.count - 1, Int(value.location.x / (width / CGFloat(values.count)))))
-                let target = values[idx]
-                if target != current() {
-                    set(target)
-                    Haptics.detent(services.settings)
-                }
-            }
-            .onEnded { value in
-                defer { dayDragActive = false }
-                guard width > 0, !values.isEmpty else { return }
-                let idx = max(0, min(values.count - 1, Int(value.location.x / (width / CGFloat(values.count)))))
-                let target = values[idx]
-                if target != current() {
-                    set(target)
-                    if dayDragActive { Haptics.detent(services.settings) } else { Haptics.tap(services.settings) }
-                }
-            }
-    }
-
-    private func weekArrow(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 9.5, weight: .bold))
-                .foregroundStyle(.secondary)
-                .opacity(enabled ? 1 : 0.25)
-                .frame(width: 24, height: 36)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityLabel(label)
     }
 
     private var summaryRow: some View {
@@ -391,11 +254,11 @@ struct AgentScheduleView: View {
             // The line above already says it.
             if kind == .now {
                 Color.clear
-            } else if isPast {
+            } else if let obstacle {
                 HStack(spacing: 5) {
-                    Image(systemName: "clock.badge.exclamationmark")
+                    Image(systemName: isPast ? "clock.badge.exclamationmark" : "calendar.badge.exclamationmark")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("That time has passed")
+                    Text(obstacle)
                         .font(.system(size: 11.5, weight: .medium))
                 }
                 .foregroundStyle(.orange)
@@ -414,7 +277,7 @@ struct AgentScheduleView: View {
         .lineLimit(1)
         .truncationMode(.tail)
         .frame(height: 18, alignment: .leading)
-        .accessibilityLabel(isPast ? "That time has passed" : AgentScheduleSummary.describe(builtSchedule, now: .now))
+        .accessibilityLabel(obstacle ?? AgentScheduleSummary.describe(builtSchedule, now: .now))
     }
 
     // MARK: Right Column
@@ -451,8 +314,8 @@ struct AgentScheduleView: View {
                         .frame(minHeight: 16)
                 }
                 .buttonStyle(CapsuleButtonStyle(tint: .blue))
-                .disabled(isPast)
-                .opacity(isPast ? 0.4 : 1)
+                .disabled(obstacle != nil)
+                .opacity(obstacle == nil ? 1 : 0.4)
             }
         }
     }
@@ -460,7 +323,7 @@ struct AgentScheduleView: View {
     // MARK: Helpers
 
     private func confirm() {
-        guard !isPast else { return }
+        guard obstacle == nil else { return }
         Haptics.tap(services.settings)
         schedule = builtSchedule
         onDismiss()
@@ -475,10 +338,10 @@ struct AgentScheduleView: View {
         kind = all[nextIdx]
     }
 
-    private var selectedOnceDate: Date {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        return calendar.date(byAdding: .day, value: dayOffset, to: today) ?? today
+    /// Why this cannot be applied.
+    private var obstacle: String? {
+        if isPast { return "That time has passed" }
+        return kind == .weekly && days.isEmpty ? "Choose at least one day" : nil
     }
 
     private var isPast: Bool {
@@ -490,16 +353,11 @@ struct AgentScheduleView: View {
         case .now:
             return .now
         case .once:
-            let calendar = Calendar.current
-            let base = selectedOnceDate
-            let date = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: base) ?? base
-            return .once(date)
+            return .once(Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day)
         case .daily:
             return .daily(hour: hour, minute: minute)
-        case .weekdays:
-            return .weekdays(hour: hour, minute: minute)
         case .weekly:
-            return .weekly(weekday: weekday, hour: hour, minute: minute)
+            return .days(days, hour: hour, minute: minute)
         }
     }
 }
@@ -643,16 +501,20 @@ enum AgentScheduleSummary {
             guard let next = schedule.nextRun(after: now, calendar: calendar) else { return Parts(primary: "", secondary: nil) }
             let time = next.formatted(.dateTime.hour().minute())
             return Parts(primary: "Every day at \(time)", secondary: "next in \(relativeDuration(from: now, to: next))")
-        case .weekdays:
-            guard let next = schedule.nextRun(after: now, calendar: calendar) else { return Parts(primary: "", secondary: nil) }
+        case .days(let days, _, _):
+            guard let next = schedule.nextRun(after: now, calendar: calendar) else { return Parts(primary: "Choose at least one day", secondary: nil) }
             let time = next.formatted(.dateTime.hour().minute())
-            return Parts(primary: "Weekdays at \(time)", secondary: "next in \(relativeDuration(from: now, to: next))")
-        case .weekly(let weekday, _, _):
-            guard let next = schedule.nextRun(after: now, calendar: calendar) else { return Parts(primary: "", secondary: nil) }
-            let dayName = calendar.weekdaySymbols[max(0, min(6, weekday - 1))]
-            let time = next.formatted(.dateTime.hour().minute())
-            return Parts(primary: "Every \(dayName) at \(time)", secondary: "next in \(relativeDuration(from: now, to: next))")
+            return Parts(primary: "\(names(of: days, calendar)) at \(time)", secondary: "next in \(relativeDuration(from: now, to: next))")
         }
+    }
+
+    private static func names(of days: Set<Int>, _ calendar: Calendar) -> String {
+        if days.count == 7 { return "Every day" }
+        if days == AgentTask.Schedule.workweek { return "Weekdays" }
+        if days == [1, 7] { return "Weekends" }
+        let ordered = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }.filter(days.contains)
+        if ordered.count == 1 { return "Every \(calendar.weekdaySymbols[ordered[0] - 1])" }
+        return ordered.map { calendar.shortWeekdaySymbols[$0 - 1] }.joined(separator: ", ")
     }
 
     static func relativeDuration(from now: Date, to target: Date) -> String {

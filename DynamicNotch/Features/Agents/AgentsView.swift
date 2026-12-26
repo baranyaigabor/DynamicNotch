@@ -21,6 +21,7 @@ final class AgentComposerDraft {
 }
 
 struct AgentsView: View {
+    @Binding var ownsSwipes: Bool
     @Environment(AppServices.self) private var services
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft = AgentComposerDraft.shared
@@ -101,6 +102,8 @@ struct AgentsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(transitionAnimation, value: panel)
+        .onChange(of: panel, initial: true) { ownsSwipes = panel == .schedule }
+        .onDisappear { ownsSwipes = false }
         .task {
             // Every time: the user may have signed in or installed a tool since.
             await agentService.refreshAvailability()
@@ -124,11 +127,13 @@ struct AgentsView: View {
     // MARK: Composer
 
     private var composerColumn: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            promptBar
+        VStack(alignment: .leading, spacing: 0) {
+            promptBar.padding(.bottom, 10)
             providerGrid
-            if !opensApp { optionsRow }
-            statusHint
+            Spacer(minLength: 0)
+            statusHint.padding(.bottom, 6)
+            // Keeps its place when the options do not apply.
+            optionsRow.opacity(opensApp ? 0 : 1).disabled(opensApp).accessibilityHidden(opensApp)
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }
@@ -550,12 +555,17 @@ extension AgentTask.Schedule {
             return "\(date.formatted(.dateTime.month(.abbreviated).day())) \(time)"
         case .daily(let h, let m):
             return "Daily \(Self.formatTime(hour: h, minute: m))"
-        case .weekdays(let h, let m):
-            return "M–F \(Self.formatTime(hour: h, minute: m))"
-        case .weekly(let weekday, let h, let m):
-            let day = Calendar.current.shortWeekdaySymbols[max(0, min(6, weekday - 1))]
-            return "\(day) \(Self.formatTime(hour: h, minute: m))"
+        case .days(let days, let h, let m):
+            return "\(Self.names(of: days)) \(Self.formatTime(hour: h, minute: m))"
         }
+    }
+
+    /// "M–F", "Tue, Wed, Sun" or, where that gets too long, "5 days".
+    private static func names(of days: Set<Int>) -> String {
+        if days == workweek { return "M–F" }
+        let calendar = Calendar.current
+        let names = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }.filter(days.contains).map { calendar.shortWeekdaySymbols[$0 - 1] }
+        return names.count > 3 ? "\(names.count) days" : names.joined(separator: ", ")
     }
 
     private static func formatTime(hour: Int, minute: Int) -> String {
