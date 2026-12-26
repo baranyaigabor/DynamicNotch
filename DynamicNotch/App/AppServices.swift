@@ -88,6 +88,12 @@ final class AppServices {
             self?.activities.set(event.map { Activity(kind: .meeting, title: $0.title, endsAt: $0.start, url: $0.meetingURL) }, for: .meeting)
         }
         hud.onEvent = { [weak self] type in self?.windows.values.forEach { $0.machine.present(type) } }
+        hud.canShow = { [weak self] in
+            guard let self else { return false }
+            let id = NSScreen.containing(NSEvent.mouseLocation)?.displayID
+            guard let window = id.flatMap({ self.windows[$0] }) ?? self.windows.values.first else { return false }
+            return !window.isHidden && window.machine.canPresent
+        }
         drag.onBegan = { [weak self] in
             guard let self, let id = NSScreen.containing(NSEvent.mouseLocation)?.displayID else { return }
             self.windows[id]?.dragBegan(opensShelf: true)
@@ -160,6 +166,7 @@ final class AppServices {
         case "shelf": machines.forEach { $0.expand(.shelf) }
         case "siri": machines.forEach { $0.dock(aura: true) }
         case "media": activities.set(Activity(kind: .media, title: "Sample"), for: .media)
+        case "keys": Task { await KeyProbe.run({ self.hud.setKeys($0) }) { self.hud.levels } }
         case "timer": Task { await probeTimer() }
         case "dock": Task { await DockProbe.run { machines.map { $0.state == .siriAura ? "aura" : "-" }.joined(separator: ",") } }
         case "cycle": Task { await FrameProbe.run(machines) }
