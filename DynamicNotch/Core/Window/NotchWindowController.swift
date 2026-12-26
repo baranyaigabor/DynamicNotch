@@ -199,7 +199,10 @@ final class NotchWindowController {
     }
 
     private func handleScroll(_ event: NSEvent) -> Bool {
-        guard event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty else { return false }
+        guard event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty else {
+            // What is left of the swipe that led to the shelf must not turn its files as well.
+            return scrollHandled && machine.state == .expanded(tab: .shelf)
+        }
         if event.phase.contains(.began) { scroll = .zero; scrollHandled = false }
         // A list that saw the fingers land has to see them leave, or it waits for more for ever.
         if !event.phase.isDisjoint(with: [.ended, .cancelled]) { return false }
@@ -219,6 +222,9 @@ final class NotchWindowController {
         // The strip of days turns sideways. Below it a swipe switches tabs as everywhere else.
         if tab == .calendar, panel.frame.height - event.locationInWindow.y < machine.geometry.topGap + machine.geometry.headerHeight + CalendarTabView.stripHeight { return false }
         if tab == .agents, machine.ownsSwipes { return false }
+        // The files turn sideways, and a swipe up on them still closes the notch.
+        if tab == .shelf, machine.turnsFiles, horizontal || scroll.height > -40,
+           ShelfZone.isOverFiles(panel.convertPoint(toScreen: event.locationInWindow), in: machine.geometry.surfaceFrame(for: machine.state)) { return false }
         if horizontal, abs(scroll.width) > 40 {
             scrollHandled = true
             let target = tab.neighbour(scroll.width < 0 ? 1 : -1, in: machine.tabs)

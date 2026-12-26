@@ -124,6 +124,7 @@ private struct HomeSettings: View {
             }
             Section("Shelf") {
                 Toggle("Open when you drag a file to the notch", isOn: $settings.opensOnDrag)
+                Picker("File on the left", selection: $settings.shelfOrder) { ForEach(ShelfOrder.allCases) { Text($0.title).tag($0) } }
             }
         }
         .formStyle(.grouped)
@@ -263,6 +264,7 @@ private struct ShortcutSettings: View {
                 LabeledContent("Go to the next or previous week", value: "Click the arrows")
             }
             Section("Shelf") {
+                LabeledContent("Go through the files", value: "Swipe left or right on them, or click the arrows")
                 LabeledContent("Preview a file", value: "Click it or press Space")
                 LabeledContent("Move a file to another app", value: "Drag it out")
             }

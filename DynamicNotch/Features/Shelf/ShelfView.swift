@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ShelfView: View {
     @Environment(AppServices.self) private var services
+    @Binding var turnsFiles: Bool
 
     private var shelf: ShelfStore { services.shelf }
     private var airDropTargeted: Bool { services.dropZone == .airDrop }
@@ -12,6 +13,7 @@ struct ShelfView: View {
             airDropZone.frame(width: ShelfZone.airDropWidth)
             shelfZone
         }
+        .onChange(of: shelf.items.count > FileRow.page, initial: true) { turnsFiles = $1 }
         .onAppear { shelf.loadThumbnails() }
         .onDisappear { shelf.releaseThumbnails() }
     }
@@ -41,11 +43,8 @@ struct ShelfView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 0) {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 6) { ForEach(shelf.items) { ShelfItemView(item: $0) } }.padding(.horizontal, 10)
-                    }
-                    .scrollIndicators(.never)
-                    .frame(maxHeight: .infinity)
+                    FileRow(files: services.settings.shelfOrder == .oldestFirst ? shelf.items : shelf.items.reversed(),
+                            newest: services.settings.shelfOrder == .oldestFirst ? .trailing : .leading)
                     HStack {
                         Text("^[\(shelf.items.count) file](inflect: true)").foregroundStyle(.secondary)
                         Spacer()
@@ -56,10 +55,98 @@ struct ShelfView: View {
                     .buttonStyle(CapsuleButtonStyle(tint: .white.opacity(0.16)))
                     .padding(.horizontal, 12)
                     .padding(.bottom, 9)
+                    .frame(height: ShelfZone.buttonsHeight, alignment: .bottom)
                 }
             }
         }
         .modifier(DropZone(targeted: shelfTargeted))
+    }
+}
+
+/// Four files at a time once there are more. Swipes stop at a file, the arrows turn a whole page,
+/// and every file that passes gives a tap.
+private struct FileRow: View {
+    @Environment(AppServices.self) private var services
+    let files: [ShelfItem]
+    /// The end where new files arrive.
+    let newest: Edge
+    @State private var position = ScrollPosition(edge: .leading)
+    /// Index of the leftmost file, read from the scroll offset.
+    @State private var first = 0
+    /// Distance from one file to the next.
+    @State private var step: CGFloat = 0
+    /// An arrow or a new file moves the row. The files passing then give no taps of their own.
+    @State private var isAnimating = false
+
+    static let page = 4
+    private static let spacing: CGFloat = 6
+    private var isPaged: Bool { files.count > Self.page }
+    private var last: Int { max(0, files.count - Self.page) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if isPaged { arrow("chevron.left", "Previous files", -Self.page) }
+            ScrollView(.horizontal) {
+                // Not lazy: that one guesses where it starts, and the row stood a few points off.
+                HStack(spacing: Self.spacing) {
+                    ForEach(files) { file in
+                        ShelfItemView(item: file).containerRelativeFrame(.horizontal) { [isPaged] width, _ in
+                            isPaged ? (width - Self.spacing * CGFloat(Self.page - 1)) / CGFloat(Self.page) : ShelfItemView.width
+                        }
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .contentMargins(.horizontal, isPaged ? 0 : 10, for: .scrollContent)
+            .scrollIndicators(.never)
+            .scrollDisabled(!isPaged)
+            .scrollPosition($position)
+            .scrollTargetBehavior(FileStops(spacing: Self.spacing, count: Self.page))
+            .onScrollGeometryChange(for: CGPoint.self) { geometry in
+                let step = (geometry.containerSize.width + Self.spacing) / CGFloat(Self.page)
+                return CGPoint(x: step, y: step > 0 ? (geometry.contentOffset.x / step).rounded() : 0)
+            } action: { _, new in
+                step = new.x
+                let index = min(max(Int(new.y), 0), last)
+                guard index != first else { return }
+                first = index
+                if !isAnimating { Haptics.detent(services.settings) }
+            }
+            .onScrollPhaseChange { _, phase in isAnimating = phase == .animating }
+            if isPaged { arrow("chevron.right", "Next files", Self.page) }
+        }
+        .frame(maxHeight: .infinity)
+        // A file that was just let go here has to be in sight.
+        .onChange(of: files.count) { old, new in
+            if new > old { withAnimation(.smooth(duration: 0.35)) { position.scrollTo(edge: newest) } }
+        }
+        .onChange(of: newest) { position.scrollTo(edge: .leading) }
+    }
+
+    private func arrow(_ symbol: String, _ label: String, _ offset: Int) -> some View {
+        let isAtEnd = offset < 0 ? first == 0 : first >= last
+        return Button {
+            Haptics.detent(services.settings)
+            withAnimation(.smooth(duration: 0.35)) { position.scrollTo(x: CGFloat(min(max(first + offset, 0), last)) * step) }
+        } label: {
+            Image(systemName: symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                .frame(width: 22).frame(maxHeight: .infinity).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(isAtEnd)
+        .opacity(isAtEnd ? 0.3 : 1)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Swipes come to rest with a file at the left edge.
+private struct FileStops: ScrollTargetBehavior {
+    let spacing: CGFloat, count: Int
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        let step = (context.containerSize.width + spacing) / CGFloat(count)
+        guard step > 0 else { return }
+        target.rect.origin.x = (target.rect.minX / step).rounded() * step
     }
 }
 
@@ -80,6 +167,7 @@ private struct DropZone: ViewModifier {
 private struct ShelfItemView: View {
     @Environment(AppServices.self) private var services
     let item: ShelfItem
+    static let width: CGFloat = 84
     @State private var hovering = false
 
     var body: some View {
@@ -89,7 +177,7 @@ private struct ShelfItemView: View {
             Text(item.name).font(.system(size: 10)).lineLimit(1).truncationMode(.middle)
         }
         .padding(6)
-        .frame(width: 84)
+        .frame(width: Self.width)
         .background(.white.opacity(hovering ? 0.1 : 0), in: .rect(cornerRadius: 12, style: .continuous))
         .overlay {
             DragSource(url: item.url, image: item.thumbnail,

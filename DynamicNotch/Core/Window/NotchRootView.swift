@@ -122,11 +122,11 @@ private struct ExpandedView: View {
                 case .calendar: CalendarTabView().transition(IslandTransition())
                 case .agents: AgentsView(ownsSwipes: $machine.ownsSwipes).transition(IslandTransition())
                 case .reminders: RemindersView().transition(IslandTransition())
-                case .shelf: ShelfView().transition(IslandTransition())
+                case .shelf: ShelfView(turnsFiles: $machine.turnsFiles).transition(IslandTransition())
                 }
             }
             .padding(.horizontal, ShelfZone.padding)
-            .padding(.bottom, 14)
+            .padding(.bottom, ShelfZone.bottomPadding)
         }
         .focusEffectDisabled()
         .onAppear { Haptics.prepareWheels() }
