@@ -112,7 +112,7 @@ private struct HomeSettings: View {
                 .disabled(!settings.media)
             }
             Section("Calendar") {
-                Toggle("Show calendar", isOn: $settings.calendar)
+                Toggle("Show the Calendar tab", isOn: $settings.calendar)
                 Toggle(isOn: $settings.meetingCountdown) {
                     Text("Meeting countdown")
                     Text("Starts five minutes before a Zoom, Meet or Teams call, with a Join button.")

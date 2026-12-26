@@ -79,7 +79,7 @@ struct TimerTests {
         machine.collapse()
         machine.setActivities([])
         machine.expand()
-        #expect(machine.panel == .calendar)
+        #expect(machine.panel == .main)
     }
 
     @Test func soundIsBundledAndNotSilent() throws {

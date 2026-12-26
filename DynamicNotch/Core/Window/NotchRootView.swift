@@ -117,6 +117,7 @@ private struct ExpandedView: View {
             ZStack {
                 switch tab {
                 case .home: HomeView(panel: $machine.panel).transition(IslandTransition())
+                case .calendar: CalendarTabView().transition(IslandTransition())
                 case .agents: AgentsView(ownsSwipes: $machine.ownsSwipes).transition(IslandTransition())
                 case .reminders: RemindersView().transition(IslandTransition())
                 case .shelf: ShelfView().transition(IslandTransition())
@@ -145,7 +146,7 @@ private struct ExpandedView: View {
             Spacer(minLength: machine.geometry.cameraWidth)
             MicMuteButton()
             button("timer", "Timer", active: showsTimer) {
-                machine.panel = showsTimer ? .calendar : .timer
+                machine.panel = showsTimer ? .main : .timer
                 machine.expand(.home)
             }
             button("gearshape.fill", "Settings", active: false) { machine.collapse(); services.showSettings() }

@@ -71,7 +71,7 @@ struct StateTests {
 
     @Test func swipesGoThroughTheEnabledTabs() {
         let all = NotchTab.allCases, few: [NotchTab] = [.home, .shelf]
-        #expect(NotchTab.home.neighbour(1, in: all) == .agents)
+        #expect(NotchTab.home.neighbour(1, in: all) == .calendar)
         #expect(NotchTab.home.neighbour(1, in: few) == .shelf)
         #expect(NotchTab.home.neighbour(-1, in: all) == .home)
         #expect(NotchTab.shelf.neighbour(1, in: all) == .shelf)

@@ -100,6 +100,7 @@ final class AppSettings {
         NotchTab.allCases.filter { tab in
             switch tab {
             case .home, .shelf: true
+            case .calendar: calendar
             case .agents: agents
             case .reminders: reminders
             }

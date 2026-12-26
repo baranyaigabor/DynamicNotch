@@ -18,6 +18,12 @@ final class LyricsService {
     typealias Fetch = @Sendable (URLRequest) async throws -> (status: Int, body: Data)
 
     private(set) var state = State.off
+    var hasText: Bool {
+        switch state {
+        case .synced, .plain: true
+        case .off, .loading, .unavailable: false
+        }
+    }
 
     @ObservationIgnored private let fetch: Fetch
     @ObservationIgnored private var current: Key?
@@ -75,6 +81,11 @@ final class LyricsService {
         if cache.updateValue(value, forKey: key) == nil { cacheOrder.append(key) }
         if cacheOrder.count > Self.cacheLimit { cache[cacheOrder.removeFirst()] = nil }
     }
+
+    #if DEBUG
+    /// Invented text for snapshots. Stays until the track changes.
+    func loadPreview(_ preview: State, for item: NowPlaying) { current = Self.key(for: item); state = preview }
+    #endif
 
     // MARK: Lookup
 

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import DynamicNotch
 
@@ -220,5 +221,17 @@ struct LyricMatchTests {
         service.update(isEnabled: true, nowPlaying: song(artist: "Queen & David Bowie"))
         await settle(service)
         #expect(service.state != .unavailable)
+    }
+}
+
+struct LyricsClockTests {
+    @Test func aLineBeginsWhereTheSongWillBe() {
+        let start = Date(timeIntervalSinceReferenceDate: 1000)
+        var item = NowPlaying(isPlaying: true, duration: 200, elapsed: 30, timestamp: start)
+        #expect(LyricsClock<EmptyView>.date(of: 42, in: item) == start + 12)
+        item.rate = 2
+        #expect(LyricsClock<EmptyView>.date(of: 42, in: item) == start + 6)
+        // The position drawn at that date is the line's own.
+        #expect(item.elapsed(at: LyricsClock<EmptyView>.date(of: 42, in: item)) == 42)
     }
 }

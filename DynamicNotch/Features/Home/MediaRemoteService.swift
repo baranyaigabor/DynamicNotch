@@ -271,7 +271,7 @@ final class MediaRemoteService {
     }
 
     #if DEBUG
-    func loadPreview(_ item: NowPlaying, artwork: CGImage?) {
+    func loadPreview(_ item: NowPlaying?, artwork: CGImage?) {
         publish(item, artwork: artwork.map(ArtworkUpdate.image) ?? .removed)
     }
     #endif
