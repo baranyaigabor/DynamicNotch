@@ -12,6 +12,7 @@ final class NotchWindowController {
 
     private var settleTask: Task<Void, Never>?
     private var hoverTask: Task<Void, Never>?
+    private var pointerTask: Task<Void, Never>?
     private var isDragging = false
     private var lastExit = Date.distantPast
     private(set) var isHidden = false
@@ -44,6 +45,7 @@ final class NotchWindowController {
     func close() {
         settleTask?.cancel()
         hoverTask?.cancel()
+        watchPointer(false)
         panel.orderOut(nil)
         panel.contentView = nil
         panel.close()
@@ -67,6 +69,7 @@ final class NotchWindowController {
     /// Grow to the union before animating, shrink to the final size once it settled.
     private func prepareWindow(for next: NotchState) {
         if !next.isExpanded, !isHidden { panel.releaseKeyboard() }
+        watchPointer(next.isExpanded)
         let target = windowSize(next)
         let current = panel.frame.size
         apply(CGSize(width: max(target.width, current.width), height: max(target.height, current.height)), for: next)
@@ -90,6 +93,20 @@ final class NotchWindowController {
     }
 
     // MARK: Hover, click, swipe
+
+    /// Changing desktops makes AppKit lose the exit event of the tracking area, and no pointer
+    /// movement is delivered until the desktops stop sliding. So the position itself is checked,
+    /// only while the notch is open.
+    private func watchPointer(_ watches: Bool) {
+        guard watches != (pointerTask != nil) else { return }
+        pointerTask?.cancel()
+        pointerTask = watches ? Task { [weak self] in
+            while !Task.isCancelled {
+                self?.container.syncHover()
+                try? await Task.sleep(for: .milliseconds(50), tolerance: .milliseconds(10))
+            }
+        } : nil
+    }
 
     private func hoverChanged(_ inside: Bool) {
         hoverTask?.cancel()
