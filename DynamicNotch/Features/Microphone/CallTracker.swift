@@ -66,7 +66,7 @@ struct CallTracker {
     private static let systemListeners = [
         "com.apple.corespeech", "com.apple.assistant", "com.apple.siri", "com.apple.speech", "com.apple.inputmethod.",
         "com.apple.accessibility.", "com.apple.universalaccess", "com.apple.audio.", "com.apple.audiomxd", "com.apple.coreaudiod",
-        "com.apple.cmio.", "com.apple.controlcenter", "com.apple.powerchime", "systemsoundserverd",
+        "com.apple.cmio.", "com.apple.controlcenter", "com.apple.powerchime", "com.apple.historicalaudiod", "historicalaudiod", "systemsoundserverd",
     ]
 
     static func counts(_ process: MicProcess) -> Bool {

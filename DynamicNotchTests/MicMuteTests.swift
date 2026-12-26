@@ -497,7 +497,7 @@ struct MicMuteCallTests {
         #expect(!rig.service.isMuted)
     }
 
-    @Test(arguments: ["com.apple.CoreSpeech", "com.apple.corespeechd_system", "com.apple.assistantd", "com.apple.Siri",
+    @Test(arguments: ["com.apple.historicalaudiod", "com.apple.CoreSpeech", "com.apple.corespeechd_system", "com.apple.assistantd", "com.apple.Siri",
                       "com.apple.accessibility.heard", "com.apple.universalaccessd", "com.apple.SpeechRecognitionCore.speechrecognitiond",
                       "com.apple.audio.Core-Audio-Driver-Service.helper", "com.apple.cmio.ContinuityCaptureAgent"])
     func systemListenersAreNotACall(bundleID: String) {

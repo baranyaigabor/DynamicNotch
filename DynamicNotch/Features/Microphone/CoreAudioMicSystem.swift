@@ -109,7 +109,12 @@ final class CoreAudioMicSystem: MicAudioSystem {
                 listen(id, kAudioDevicePropertyMute, Self.input) { $0.handler?(.devices) },
                 listen(id, kAudioDevicePropertyVolumeScalar, Self.input) { $0.handler?(.devices) },
                 listen(id, kAudioDevicePropertyStreamConfiguration, Self.input) { $0.handler?(.devices) },
-                listen(id, kAudioDevicePropertyDeviceIsRunningSomewhere) { $0.handler?(.devices) },
+                // Also the only sign of an app that pauses its recording and keeps the device: macOS never
+                // announces a change of `IsRunningInput` itself.
+                listen(id, kAudioDevicePropertyDeviceIsRunningSomewhere) {
+                    $0.handler?(.devices)
+                    $0.reportProcesses()
+                },
                 listen(id, kAudioAggregateDevicePropertyActiveSubDeviceList) { $0.devicesChanged() },
             ]
         }
