@@ -35,15 +35,12 @@ struct AgentTools {
     /// A chosen path is never replaced by another binary: when it is gone, the tool counts as missing.
     func executable(for provider: AgentProvider) -> URL? {
         if provider.opensApp { return nil }
-        // Its command only starts the app, and stays behind when the app is removed.
-        if provider == .t3code, app(for: provider) == nil { return nil }
         if let chosen = customPath(for: provider) { return isRunnable(chosen) ? chosen : nil }
         var folders = [".local/bin"]
         switch provider {
         case .claude: folders += [".claude/local", ".npm-global/bin"]
         case .codex: folders += [".npm-global/bin"]
-        case .t3code: folders.insert(".t3/bin", at: 0)
-        case .antigravity: break
+        case .antigravity, .t3code: break
         }
         var directories = folders.map { home.appending(path: $0) }
         if searchesSystem { directories += ["/opt/homebrew/bin", "/usr/local/bin"].map { URL(fileURLWithPath: $0) } }

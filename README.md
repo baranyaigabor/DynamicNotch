@@ -25,7 +25,7 @@
 | :--- | :--- |
 | 🎵 **Now Playing** | Shows whatever is really playing, browser videos included. Cover, seek bar, output picker and optional synced lyrics |
 | 📅 **Calendar** | Endless day wheel, daily events and a one-click **Join** for Zoom, Meet and Teams |
-| 🤖 **Agents** | Hand a small task to your own Claude Code, Codex, Antigravity or T3 Code, now or on a schedule, and read the answer in the notch |
+| 🤖 **Agents** | Hand a small task to your own Claude Code or Codex, now or on a schedule, and read the answer in the notch. Or open it in Antigravity or T3 Code |
 | ✅ **Reminders** | Overdue and today's reminders. Tick them off, or add one by typing "dentist tomorrow at 9", in English or Hungarian |
 | 🎙 **Mute everywhere** | One click during a call mutes every microphone, until the call ends or you unmute. Names a microphone macOS cannot mute |
 | 📥 **Shelf** | Opens when you drag a file. Keep references, preview with Quick Look, drag them out again |
@@ -105,11 +105,11 @@ A task sees either a folder or the internet, not both, so that a web page cannot
 | Claude Code | Web, no files | Reads the folder, edits only if allowed. No web, no commands |
 | Codex | Web search, no files | Reads the folder, edits only if allowed. Commands run in its sandbox without network |
 | Antigravity | Opens in the Antigravity app with your text filled in. You press send there | Chosen in the app |
-| T3 Code | Needs a folder | **Follows its own permission settings** |
+| T3 Code | Opens in T3 Code with your text filled in. You press send there | Chosen in the app |
 
 The limits of Claude Code and Codex were tested offline with versions 2.1.358 and 0.179.0. Claude Code also reaches folders you listed as additional directories in its settings, and Codex always gets your global `AGENTS.md`. Scheduled tasks run while DynamicNotch is open. One that was missed while the Mac slept is made up once.
 
-Nothing is ever run with your Google account: Antigravity tasks use the app's documented `antigravity://open` link. Use Automations in the Antigravity app for repeating ones. T3 Code uses the default model of the project you choose, with the account behind that model.
+Antigravity and T3 Code tasks are only opened, never run: DynamicNotch uses their documented `antigravity://open` and `t3code://new` links, and you press send in the app. So nothing runs with your Google account from here. For repeating tasks use the schedules in those apps.
 
 ## Performance
 

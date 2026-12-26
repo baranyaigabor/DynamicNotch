@@ -203,26 +203,19 @@ struct AgentCommandTests {
         #expect(CodexSandbox().profile != CodexSandbox().profile)
     }
 
-    @Test func antigravityIsOnlyEverOpenedNeverRun() throws {
-        #expect(AgentProvider.allCases.filter(\.opensApp) == [.antigravity])
-        #expect(command(.antigravity, mayEdit: true, web: true).arguments.isEmpty && AgentProvider.antigravity.executableNames.isEmpty)
+    @Test(arguments: [(AgentProvider.antigravity, "antigravity://open?prompt="), (.t3code, "t3code://new?prompt=")])
+    func theseAreOnlyEverOpenedNeverRun(provider: AgentProvider, link: String) throws {
+        #expect(AgentProvider.allCases.filter(\.opensApp) == [.antigravity, .t3code])
+        #expect(command(provider, mayEdit: true, web: true).arguments.isEmpty && provider.executableNames.isEmpty)
         let prompt = "1+1 & \"két\" sor\n#cím?x=%20"
-        let url = try #require(AntigravityLink.url(prompt: prompt))
-        #expect(url.absoluteString.hasPrefix("antigravity://open?prompt=1%2B1%20%26%20"))
+        let url = try #require(AgentLink.url(provider, prompt: prompt))
+        #expect(url.absoluteString.hasPrefix(link + "1%2B1%20%26%20"))
         #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems == [URLQueryItem(name: "prompt", value: prompt)])
+        #expect(AgentLink.url(.claude, prompt: prompt) == nil)
     }
 
-    @Test func t3CodeStartsAThreadInTheProject() {
-        #expect(command(.t3code, mayEdit: false).arguments == ["thread", "start", "/tmp/project", "-", "--wait", "--json"])
-        #expect(AgentProvider.t3code.requiresFolder && !AgentProvider.codex.requiresFolder)
-    }
-
-    @Test func aTaskSeesFilesOrTheWebUnlessItsToolDecidesForItself() {
-        #expect(AgentProvider.allCases.filter(\.controlsPermissions) == [.t3code])
-        for provider in AgentProvider.allCases {
-            #expect(AgentTask(prompt: "p", provider: provider).usesWeb)
-            #expect(AgentTask(prompt: "p", provider: provider, folder: folder).usesWeb == provider.controlsPermissions)
-        }
+    @Test func aTaskSeesFilesOrTheWeb() {
+        #expect(AgentTask(prompt: "p", provider: .claude).usesWeb && !AgentTask(prompt: "p", provider: .codex, folder: folder).usesWeb)
     }
 }
 
@@ -293,17 +286,9 @@ struct AgentReplyTests {
         #expect(status.signedOut)
     }
 
-    @Test func readsT3CodeThreads() {
-        #expect(reply(.t3code, #"{"threadId":"t","status":"completed","reply":"Done.","error":null}"#) == AgentReply(text: "Done."))
-        let waiting = reply(.t3code, #"{"threadId":"t","status":"waiting","reply":null,"error":null}"#, status: 2)
-        #expect(waiting.failed && waiting.text.contains("waiting for your answer"))
-        let closed = reply(.t3code, "", stderr: "No running T3 Code server uses /x/.t3. Start T3 Code, then retry.", status: 1)
-        #expect(closed.failed && closed.text.contains("T3 Code is not running"))
-    }
-
     @Test func limitsAreReportedForTimeAndSize() {
-        let late = AgentReply(provider: .t3code, output: AgentRunOutput(status: 9, timedOut: true))
-        #expect(late.failed && late.text.contains("too long") && late.text.contains("may still be running"))
+        let late = AgentReply(provider: .codex, output: AgentRunOutput(status: 9, timedOut: true))
+        #expect(late.failed && late.text.contains("too long"))
         #expect(AgentReply(provider: .claude, output: AgentRunOutput(status: 9, overflowed: true)).text.contains("too much output"))
     }
 }
@@ -315,7 +300,7 @@ private struct Fixture {
     let defaults: UserDefaults
     var tools: AgentTools { AgentTools(defaults: defaults, home: root.appending(path: "home"), searchesSystem: false,
                                          findApp: { _ in URL(fileURLWithPath: "/Applications/Some.app") },
-                                         checkOfficial: { !FileManager.default.fileExists(atPath: $1.path + ".foreign") || $0 == .t3code }) }
+                                         checkOfficial: { !FileManager.default.fileExists(atPath: $1.path + ".foreign") || $0.opensApp }) }
     var scratch: URL { root.appending(path: "scratch") }
     var store: AgentStore { AgentStore(url: root.appending(path: "data/tasks.json")) }
 
@@ -411,24 +396,31 @@ struct AgentToolTests {
         #expect(fixture.tools.executable(for: .claude)?.path == standard.path)
     }
 
-    @Test func aToolWithoutItsAppOrCommandIsNotOffered() async throws {
+    @MainActor @Test func aToolWithoutItsAppOrCommandIsNotOffered() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
-        try fixture.executable("home/.t3/bin/t3", "#!/bin/sh\n")
         var apps: Set<AgentProvider> = []
-        let tools = AgentTools(defaults: fixture.defaults, home: fixture.root.appending(path: "home"), searchesSystem: false,
-                               findApp: { apps.contains($0) ? URL(fileURLWithPath: "/Applications/Some.app") : nil }, checkOfficial: { _, _ in true })
-        // Left over from a removed app.
-        #expect(tools.executable(for: .t3code) == nil)
-        apps = [.t3code, .antigravity]
-        #expect(tools.executable(for: .t3code) != nil && tools.executable(for: .antigravity) == nil)
+        func states() async -> [AgentProvider: AgentAvailability] {
+            let tools = AgentTools(defaults: fixture.defaults, home: fixture.root.appending(path: "home"), searchesSystem: false,
+                                   findApp: { [apps] in apps.contains($0) ? URL(fileURLWithPath: "/Applications/Some.app") : nil }, checkOfficial: { _, _ in true })
+            let service = AgentTaskService(store: fixture.store, tools: tools, scratch: fixture.scratch)
+            await service.refreshAvailability()
+            return service.availability
+        }
+        #expect(await states() == [.claude: .missing, .codex: .missing, .antigravity: .missing, .t3code: .missing])
+        apps = [.claude, .antigravity]
+        #expect(await states() == [.claude: .needsCLI, .codex: .missing, .antigravity: .ready, .t3code: .missing])
+        // The command alone is enough, without the app.
+        try fixture.executable("home/.local/bin/codex", "#!/bin/sh\n")
+        apps = [.t3code]
+        #expect(await states() == [.claude: .missing, .codex: .ready, .antigravity: .missing, .t3code: .ready])
     }
 
     @Test func aProgramSignedBySomebodyElseIsNotOfficial() throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
         let wrapper = try fixture.executable("claude", "#!/bin/sh\n")
-        for provider in AgentProvider.allCases where provider != .t3code {
+        for provider in AgentProvider.allCases {
             #expect(!provider.isOfficial(wrapper) && !provider.isOfficial(URL(fileURLWithPath: "/bin/ls")))
         }
     }
@@ -582,9 +574,6 @@ struct AgentTaskServiceTests {
 
     @Test func refusesToStartWithoutWhatTheToolNeeds() async throws {
         try await withService { service, fixture in
-            let thread = task("hi", .t3code)
-            service.add(thread)
-            #expect(find(service, thread).status == .failed && find(service, thread).result?.contains("folder") == true)
             let lost = task("hi", folder: fixture.root.appending(path: "gone"))
             service.add(lost)
             #expect(find(service, lost).status == .failed && find(service, lost).result?.contains("folder") == true)
@@ -596,11 +585,13 @@ struct AgentTaskServiceTests {
         }
     }
 
-    @Test func neverStartsAntigravityOrAForeignProgram() async throws {
+    @Test func neverStartsAGoogleAccountOrAForeignProgram() async throws {
         try await withService { service, fixture in
-            let google = task("hi", .antigravity)
-            service.add(google)
-            #expect(find(service, google).status == .failed && find(service, google).result?.contains("not run from here") == true)
+            for provider in [AgentProvider.antigravity, .t3code] {
+                let job = task("hi", provider, folder: fixture.root)
+                service.add(job)
+                #expect(find(service, job).status == .failed && find(service, job).result?.contains("not run from here") == true)
+            }
             let fake = try #require(fixture.tools.executable(for: .claude))
             try Data().write(to: URL(fileURLWithPath: fake.path + ".foreign"))
             let foreign = task("hi", .claude)
@@ -628,9 +619,9 @@ struct AgentTaskServiceTests {
             await service.refreshAvailability()
             #expect(service.availability == [.claude: .ready, .codex: .ready, .antigravity: .ready, .t3code: .ready])
             FileManager.default.createFile(atPath: fixture.root.appending(path: "signed-out").path, contents: nil)
-            fixture.tools.setCustomPath(fixture.root.appending(path: "nothing"), for: .t3code)
+            fixture.tools.setCustomPath(fixture.root.appending(path: "nothing"), for: .codex)
             await service.refreshAvailability()
-            #expect(service.availability == [.claude: .signedOut, .codex: .signedOut, .antigravity: .ready, .t3code: .needsCLI])
+            #expect(service.availability == [.claude: .signedOut, .codex: .needsCLI, .antigravity: .ready, .t3code: .ready])
         }
     }
 
@@ -923,22 +914,6 @@ struct AgentTaskServiceTests {
     }
 
     // MARK: Tools that keep running
-
-    @Test func aStoppedT3CodeTaskSaysThatItsThreadMayGoOn() async throws {
-        try await withService { service, fixture in
-            let job = task("sleep", .t3code, folder: fixture.root)
-            service.add(job)
-            try await waitUntil("starts") { fixture.childPID != nil }
-            service.cancel(job.id)
-            let result = find(service, job).result ?? ""
-            #expect(result.contains("may still be running") && result.contains("another thread"))
-            let gone = task("sleep", .t3code, folder: fixture.root)
-            service.add(gone)
-            try await waitUntil("starts again") { find(service, gone).status == .running }
-            service.remove(gone.id)
-            #expect(service.problem?.contains("may still be running") == true)
-        }
-    }
 
     @Test func cancellingARepeatingTaskKeepsItsLastAnswer() async throws {
         let fixture = try Fixture()

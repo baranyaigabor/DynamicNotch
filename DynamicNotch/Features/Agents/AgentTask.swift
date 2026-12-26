@@ -60,8 +60,7 @@ struct AgentTask: Identifiable, Codable, Equatable, Sendable {
     var lastRunFailed: Bool?
 
     /// A task sees its folder or the web, never both, so an injected web page cannot carry files away.
-    /// A tool that decides for itself may have both.
-    var usesWeb: Bool { folder == nil || provider.controlsPermissions }
+    var usesWeb: Bool { folder == nil }
 
     var repeats: Bool {
         switch schedule {

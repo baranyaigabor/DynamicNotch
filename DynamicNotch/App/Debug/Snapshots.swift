@@ -222,8 +222,8 @@ extension AppServices {
             AgentTask(prompt: "Summarize today's Swift news", provider: .claude, schedule: .weekdays(hour: 8, minute: 30), nextRun: day.addingTimeInterval(32.5 * 3600)),
             AgentTask(prompt: "Check my site for broken links", provider: .claude, status: .done, finishedAt: .now - 900,
                       result: "All 48 links work. Two of them redirect: /docs and /blog. Update them to save visitors a round trip.", isUnread: true),
-            AgentTask(prompt: "Update the changelog", provider: .t3code, status: .failed, finishedAt: .now - 7200, result: "T3 Code is not running."),
-        ], availability: [.claude: .ready, .codex: .ready, .antigravity: .ready, .t3code: .signedOut])
+            AgentTask(prompt: "Update the changelog", provider: .codex, status: .failed, finishedAt: .now - 7200, result: "Codex is signed out."),
+        ], availability: [.claude: .ready, .codex: .ready, .antigravity: .ready, .t3code: .ready])
         return services
     }
 

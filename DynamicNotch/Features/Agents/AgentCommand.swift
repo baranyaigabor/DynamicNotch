@@ -1,21 +1,11 @@
 import Foundation
 
 extension AgentProvider {
-    /// T3 Code applies its own permission settings, so neither `AgentTask.mayEdit` nor the files-or-web rule can be promised.
-    var controlsPermissions: Bool { self == .t3code }
-    var requiresFolder: Bool { self == .t3code }
-
-    /// Stopping the client does not stop a thread that T3 Code already started.
-    var leftover: String {
-        self == .t3code ? " The thread may still be running in T3 Code, and running the task again starts another thread. Check T3 Code first." : ""
-    }
-
     var executableNames: [String] {
         switch self {
         case .claude: ["claude"]
         case .codex: ["codex"]
-        case .antigravity: []
-        case .t3code: ["t3"]
+        case .antigravity, .t3code: []
         }
     }
 
@@ -54,11 +44,9 @@ struct AgentCommand: Equatable, Sendable {
             ] + (usesWeb ? ["--allowedTools", "WebFetch,WebSearch"] : [])
         case .codex:
             arguments = codex.arguments(folder: folder, usesWeb: usesWeb, mayEdit: mayEdit)
-        case .antigravity:
+        case .antigravity, .t3code:
             // Never started from here, see `AgentProvider.opensApp`.
             (arguments, input) = ([], Data())
-        case .t3code:
-            arguments = ["thread", "start", folder.path, "-", "--wait", "--json"]
         }
     }
 

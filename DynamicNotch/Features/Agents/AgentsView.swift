@@ -48,7 +48,7 @@ struct AgentsView: View {
     }
 
     private var needsFolder: Bool {
-        draft.provider == .t3code || draft.mayEdit
+        draft.mayEdit
     }
 
     /// Chosen a while ago and overtaken by the clock since.
@@ -183,7 +183,6 @@ struct AgentsView: View {
         return Button {
             Haptics.tap(services.settings)
             draft.provider = selected ? nil : provider
-            if provider == .t3code { draft.mayEdit = false }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: provider.symbol)
@@ -303,45 +302,37 @@ struct AgentsView: View {
                 }
             }
             .background(folderBackground, in: .capsule)
-            .overlay {
-                if draft.provider == .t3code, draft.folder == nil {
-                    Capsule().strokeBorder(.orange.opacity(0.75), lineWidth: 1)
-                }
-            }
             .accessibilityLabel(draft.folder.map { "Folder: \($0.lastPathComponent)" } ?? "Choose folder")
             .help(draft.folder?.path(percentEncoded: false) ?? "Choose working folder")
 
-            // "May edit files" toggle (hidden/replaced for T3 Code which uses its own permissions)
-            if draft.provider != .t3code {
-                Button {
-                    Haptics.tap(services.settings)
-                    if draft.mayEdit {
-                        draft.mayEdit = false
-                    } else if draft.folder != nil {
-                        draft.mayEdit = true
-                    } else if pickFolder() {
-                        draft.mayEdit = true
-                    }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: draft.mayEdit ? "pencil.circle.fill" : "pencil")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text("May edit")
-                            .font(.system(size: 10.5, weight: draft.mayEdit ? .bold : .medium))
-                            .lineLimit(1)
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(draft.mayEdit ? .black : .secondary)
-                    .padding(.horizontal, 7)
-                    .frame(minHeight: 24, maxHeight: 24)
-                    .background(draft.mayEdit ? Color(red: 1.0, green: 0.72, blue: 0.18) : .white.opacity(0.07), in: .capsule)
-                    .contentShape(.capsule)
+            Button {
+                Haptics.tap(services.settings)
+                if draft.mayEdit {
+                    draft.mayEdit = false
+                } else if draft.folder != nil {
+                    draft.mayEdit = true
+                } else if pickFolder() {
+                    draft.mayEdit = true
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("May edit files")
-                .accessibilityValue(draft.mayEdit ? "On" : "Off")
-                .help(draft.mayEdit ? "Agent may edit files in the chosen folder" : "Allow editing files (requires a folder)")
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: draft.mayEdit ? "pencil.circle.fill" : "pencil")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("May edit")
+                        .font(.system(size: 10.5, weight: draft.mayEdit ? .bold : .medium))
+                        .lineLimit(1)
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(draft.mayEdit ? .black : .secondary)
+                .padding(.horizontal, 7)
+                .frame(minHeight: 24, maxHeight: 24)
+                .background(draft.mayEdit ? Color(red: 1.0, green: 0.72, blue: 0.18) : .white.opacity(0.07), in: .capsule)
+                .contentShape(.capsule)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("May edit files")
+            .accessibilityValue(draft.mayEdit ? "On" : "Off")
+            .help(draft.mayEdit ? "Agent may edit files in the chosen folder" : "Allow editing files (requires a folder)")
 
             Spacer(minLength: 0)
         }
@@ -349,13 +340,11 @@ struct AgentsView: View {
 
     private var folderForeground: Color {
         if draft.folder != nil { return .white }
-        if draft.provider == .t3code { return .orange }
         return .secondary
     }
 
     private var folderBackground: Color {
         if draft.folder != nil { return .white.opacity(0.14) }
-        if draft.provider == .t3code { return .orange.opacity(0.14) }
         return .white.opacity(0.07)
     }
 
@@ -364,20 +353,14 @@ struct AgentsView: View {
         Group {
             if installed.isEmpty, !agentService.availability.isEmpty {
                 Text("Install Claude Code, Codex, Antigravity or T3 Code first").foregroundStyle(.secondary)
-            } else if opensApp {
-                Label("Opens in Antigravity. You press send there", systemImage: "arrow.up.forward.app")
+            } else if opensApp, let provider = draft.provider {
+                Label("Opens in \(provider.title). You press send there", systemImage: "arrow.up.forward.app")
                     .foregroundStyle(.secondary)
-                    .help("For repeating tasks use Automations in the Antigravity app.")
+                    .help("For repeating tasks use the schedules in \(provider.title) itself.")
             } else if isFolderTooBroad {
                 Label("Too much access. Choose a folder inside your home", systemImage: "folder.badge.questionmark").foregroundStyle(.orange)
             } else if isPast {
                 Label("That time has passed, choose a new one", systemImage: "clock.badge.exclamationmark").foregroundStyle(.orange)
-            } else if draft.provider == .t3code, draft.folder == nil {
-                Label("T3 Code needs a project folder", systemImage: "folder").foregroundStyle(.orange)
-            } else if let provider = draft.provider, provider.controlsPermissions {
-                Label("Own permissions: may edit files, run commands", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(MicMuteStyle.warning)
-                    .help("DynamicNotch cannot limit what \(provider.title) does. Set its permissions in the tool itself.")
             } else if draft.mayEdit, let folder = draft.folder {
                 Label("May edit files in \(folder.lastPathComponent)", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(Color(red: 1.0, green: 0.72, blue: 0.18))
@@ -429,7 +412,7 @@ struct AgentsView: View {
         guard canSend, let provider = draft.provider else { return }
         Haptics.tap(services.settings)
         if provider.opensApp {
-            if AntigravityLink.open(prompt: trimmedPrompt) { draft.resetAfterSend() } else { Task { await agentService.refreshAvailability() } }
+            if AgentLink.open(provider, prompt: trimmedPrompt) { draft.resetAfterSend() } else { Task { await agentService.refreshAvailability() } }
             return
         }
         let task = AgentTask(
@@ -437,7 +420,7 @@ struct AgentsView: View {
             provider: provider,
             schedule: draft.schedule,
             folder: draft.folder,
-            mayEdit: provider == .t3code ? false : draft.mayEdit
+            mayEdit: draft.mayEdit
         )
         // A refused task keeps its draft, the hint says why.
         if agentService.add(task) { draft.resetAfterSend() }

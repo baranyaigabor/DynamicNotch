@@ -23,8 +23,9 @@ extension AgentProvider {
     }
 
     /// The task is only written into the app, where the user reads it and presses send. Google suspends accounts for
-    /// automation it does not like, so nothing is ever run with that account from here.
-    var opensApp: Bool { self == .antigravity }
+    /// automation it does not like, so nothing is ever run with that account from here. T3 Code could do just that
+    /// when a project's default model is one of Antigravity's, and it would run with its own, wider permissions.
+    var opensApp: Bool { self == .antigravity || self == .t3code }
 
     /// Nil when it is not installed. A copy in the Trash, or one somebody else signed, does not count.
     func installedApp() -> URL? {
@@ -40,9 +41,7 @@ extension AgentProvider {
         switch self {
         case .claude where path.contains("/node_modules/@anthropic-ai/claude-code/"): return true
         case .codex where path.contains("/node_modules/@openai/codex/"): return true
-        // A small script that the T3 Code app writes to start itself.
-        case .t3code: return installedApp() != nil
-        case .antigravity: return false
+        case .antigravity, .t3code: return false
         default: return isSigned(URL(fileURLWithPath: path))
         }
     }
@@ -56,17 +55,23 @@ extension AgentProvider {
     }
 }
 
-/// Antigravity's documented link, which opens the app with the text filled in.
-enum AntigravityLink {
-    static func url(prompt: String) -> URL? {
+/// The documented links that open these apps with the text filled in. Neither sends anything by itself.
+enum AgentLink {
+    static func url(_ provider: AgentProvider, prompt: String) -> URL? {
+        let start: String
+        switch provider {
+        case .antigravity: start = "antigravity://open?prompt="
+        case .t3code: start = "t3code://new?prompt="
+        case .claude, .codex: return nil
+        }
         // Everything else is escaped: a bare plus would arrive as a space, and an ampersand would cut the text off.
         let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-        return prompt.addingPercentEncoding(withAllowedCharacters: plain).flatMap { URL(string: "antigravity://open?prompt=\($0)") }
+        return prompt.addingPercentEncoding(withAllowedCharacters: plain).flatMap { URL(string: start + $0) }
     }
 
-    /// Goes to Google's app by its location, so no other program can answer the link.
-    @MainActor static func open(prompt: String) -> Bool {
-        guard let app = AgentProvider.antigravity.installedApp(), let url = url(prompt: prompt) else { return false }
+    /// Goes to the maker's app by its location, so no other program can answer the link.
+    @MainActor static func open(_ provider: AgentProvider, prompt: String) -> Bool {
+        guard let app = provider.installedApp(), let url = url(provider, prompt: prompt) else { return false }
         NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
         return true
     }

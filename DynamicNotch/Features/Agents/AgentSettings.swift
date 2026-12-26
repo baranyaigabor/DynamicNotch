@@ -54,7 +54,7 @@ struct AgentSettings: View {
         case .claude: "Also reaches folders listed as additional directories in its own settings."
         case .codex: "Always gets your global AGENTS.md instructions."
         case .antigravity: "Your text is filled in and you press send there. DynamicNotch never runs anything with your Google account."
-        case .t3code: "Follows its own permission settings and uses the default model of the project, with the account behind that model."
+        case .t3code: "Your text is filled in and you press send there, where you also see the model and its permissions."
         }
     }
 
@@ -62,7 +62,7 @@ struct AgentSettings: View {
         let path = (services.agents.executables[provider] ?? services.agents.customPaths[provider]).map { ($0.path as NSString).abbreviatingWithTildeInPath }
         return switch services.agents.availability[provider] {
         case .ready: provider.opensApp ? "Opens in the app" : "Ready · \(path ?? "")"
-        case .needsCLI: provider == .t3code ? "Open T3 Code once to finish its setup." : "The app is installed, but tasks need the \(provider.title) command line tool."
+        case .needsCLI: "The app is installed, but tasks need the \(provider.title) command line tool."
         case .unofficial: "\(path ?? "This") is not the official program, so it is never started."
         case .signedOut: "Signed out. \(provider.signInHint)"
         case .missing: path.map { "Nothing to run at \($0)." } ?? "Not found. Choose where it is installed."
