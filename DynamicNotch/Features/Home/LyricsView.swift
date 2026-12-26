@@ -10,6 +10,11 @@ struct LyricsView: View {
     @State private var isBrowsing = false
     @State private var resumeTask: Task<Void, Never>?
     @State private var hoveredIndex: Int?
+    @State private var lead = 0.0
+
+    /// A line takes a moment to light up, so it starts early and is white when it is sung.
+    /// Headphones play later than the player says, which takes some of that back.
+    private static let glide = 0.2
 
     private static let introGapThreshold: Double = 4
     private static let introID = -1
@@ -19,13 +24,14 @@ struct LyricsView: View {
         Group {
             switch services.lyrics.state {
             case .synced(let lines):
-                LyricsClock(item: item, moments: moments(of: lines)) { syncedList(lines: lines, elapsed: $0) }
+                LyricsClock(item: item, moments: moments(of: lines), lead: lead) { syncedList(lines: lines, elapsed: $0) }
             case .plain(let text):
                 plainView(text)
             case .off, .loading, .unavailable:
                 EmptyView()
             }
         }
+        .task(id: item.title) { lead = Self.glide - AudioProperty.outputLatency }
         .onDisappear {
             resumeTask?.cancel()
             resumeTask = nil

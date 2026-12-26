@@ -8,9 +8,8 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var panel: HomePanel
 
-    private var hasLyrics: Bool { services.media.nowPlaying != nil && services.lyrics.hasText }
     /// Without anything to show beside it the player has the whole width.
-    private var hasCompanion: Bool { panel != .main || !services.ongoing.isEmpty || hasLyrics }
+    private var hasCompanion: Bool { panel != .main || !services.ongoing.isEmpty || services.showsLyrics }
     /// Nothing playing, but live activities are running: let them take center stage.
     private var activitiesOnly: Bool { panel == .main && services.media.nowPlaying == nil && !services.ongoing.isEmpty }
     private var layoutAnimation: Animation {
@@ -27,8 +26,8 @@ struct HomeView: View {
                 HStack(spacing: 18) {
                     NowPlayingView(
                         showsOutputs: Binding(get: { panel == .outputs }, set: { panel = $0 ? .outputs : .main }),
-                        isWide: !hasCompanion,
-                        hidesLyricsRow: panel == .main && hasLyrics
+                        showsLyrics: Binding(get: { panel == .main && services.settings.showsLyrics }, set: { services.settings.showsLyrics = $0; panel = .main }),
+                        isWide: !hasCompanion
                     )
                     .frame(maxWidth: .infinity)
                     if hasCompanion {
@@ -36,9 +35,9 @@ struct HomeView: View {
                             .transition(.opacity)
                         Group {
                             switch panel {
-                            case .main: HomeCompanionView()
-                            case .outputs: AirPlayPickerView()
-                            case .timer, .customTimer: TimerPanelView(panel: $panel)
+                            case .main: HomeCompanionView().transition(IslandTransition())
+                            case .outputs: AirPlayPickerView().transition(IslandTransition())
+                            case .timer, .customTimer: TimerPanelView(panel: $panel).transition(IslandTransition())
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -48,6 +47,7 @@ struct HomeView: View {
             }
         }
         .animation(layoutAnimation, value: hasCompanion)
+        .animation(layoutAnimation, value: panel)
         .animation(layoutAnimation, value: activitiesOnly)
     }
 }

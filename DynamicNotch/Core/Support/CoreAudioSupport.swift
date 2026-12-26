@@ -41,6 +41,18 @@ enum AudioProperty {
         return value?.takeRetainedValue() as String?
     }
 
+    /// Seconds between the player and the ear, as the output device reports it. About 0.03 for speakers, more for
+    /// Bluetooth. AirPlay reports whole seconds, which its players already account for.
+    static var outputLatency: Double {
+        guard let device = defaultOutput, let rate = get(device, address(kAudioDevicePropertyNominalSampleRate), Float64(0)), rate > 0 else { return 0 }
+        let output = kAudioObjectPropertyScopeOutput
+        let frames = [kAudioDevicePropertyLatency, kAudioDevicePropertySafetyOffset, kAudioDevicePropertyBufferFrameSize]
+            .compactMap { get(device, address($0, output), UInt32(0)) }
+        let stream = objects(device, address(kAudioDevicePropertyStreams, output)).first.flatMap { get($0, address(kAudioStreamPropertyLatency), UInt32(0)) } ?? 0
+        let seconds = Double(frames.reduce(stream, +)) / rate
+        return seconds < 0.5 ? seconds : 0
+    }
+
     static var defaultOutput: AudioObjectID? {
         AudioProperty.get(AudioObjectID(kAudioObjectSystemObject), address(kAudioHardwarePropertyDefaultOutputDevice), AudioObjectID(0))
             .flatMap { $0 == 0 ? nil : $0 }

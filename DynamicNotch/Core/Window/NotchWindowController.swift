@@ -147,11 +147,17 @@ final class NotchWindowController {
         }
     }
 
+    /// The notch at rest and a hand's breadth around it.
+    func isNear(_ point: CGPoint) -> Bool {
+        let geometry = machine.geometry, size = geometry.restingSize
+        return !isHidden && abs(point.x - geometry.screenFrame.midX) < size.width / 2 + 90 && geometry.screenFrame.maxY - point.y < geometry.topGap + size.height + 50
+    }
+
     /// Keeps the shelf open while files are being dragged in or out.
     func dragBegan(opensShelf: Bool) {
         hoverTask?.cancel()
         isDragging = true
-        if opensShelf { machine.expand(.shelf) }
+        if opensShelf { machine.expand(.shelf, remembers: false) }
     }
 
     func dragEnded() {

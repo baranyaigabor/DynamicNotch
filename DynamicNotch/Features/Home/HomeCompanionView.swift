@@ -10,17 +10,17 @@ struct HomeCompanionView: View {
 
     @State private var expandsActivities = false
 
-    private var hasLyrics: Bool { services.media.nowPlaying != nil && services.lyrics.hasText }
-
     var body: some View {
         Group {
-            if let item = services.media.nowPlaying, services.lyrics.hasText {
+            if let item = services.media.nowPlaying, services.showsLyrics {
                 lyricsAndActivities(item: item)
             } else {
                 activitiesOnly
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.16) : .spring(response: 0.36, dampingFraction: 0.86), value: expandsActivities)
+        // Rows come and go with a timer or a download, and the lyrics make room.
+        .animation(reduceMotion ? .easeOut(duration: 0.16) : .spring(response: 0.42, dampingFraction: 0.86), value: services.ongoing.map(\.id))
         .onChange(of: services.ongoing.count) { _, count in
             if count <= 1 { expandsActivities = false }
         }
@@ -28,11 +28,9 @@ struct HomeCompanionView: View {
 
     @ViewBuilder
     private func lyricsAndActivities(item: NowPlaying) -> some View {
-        if services.ongoing.isEmpty {
-            LyricsView(item: item)
-        } else if services.ongoing.count == 1, let only = services.ongoing.first {
+        if services.ongoing.count <= 1 {
             VStack(spacing: 6) {
-                OngoingRow(activity: only, style: .compact)
+                if let only = services.ongoing.first { OngoingRow(activity: only, style: .compact).transition(OngoingRow.arrival) }
                 LyricsView(item: item)
             }
         } else {
@@ -44,7 +42,7 @@ struct HomeCompanionView: View {
                 if expandsActivities {
                     ScrollView(.vertical) {
                         VStack(spacing: 5) {
-                            ForEach(services.ongoing) { OngoingRow(activity: $0, style: .compact) }
+                            ForEach(services.ongoing) { OngoingRow(activity: $0, style: .compact).transition(OngoingRow.arrival) }
                         }
                         .padding(.bottom, 2)
                     }
@@ -63,7 +61,7 @@ struct HomeCompanionView: View {
         if services.ongoing.count == 1, let only = services.ongoing.first {
             VStack {
                 Spacer(minLength: 0)
-                OngoingRow(activity: only, style: isFullWidth ? .heroWide : .hero)
+                OngoingRow(activity: only, style: isFullWidth ? .heroWide : .hero).transition(OngoingRow.arrival)
                 Spacer(minLength: 0)
             }
         } else if isFullWidth {
@@ -83,7 +81,7 @@ struct HomeCompanionView: View {
         } else {
             ScrollView(.vertical) {
                 VStack(spacing: 6) {
-                    ForEach(services.ongoing) { OngoingRow(activity: $0, style: .card) }
+                    ForEach(services.ongoing) { OngoingRow(activity: $0, style: .card).transition(OngoingRow.arrival) }
                 }
                 .padding(.vertical, 2)
             }
@@ -189,6 +187,7 @@ private struct CompactActivitiesStrip: View {
 
 struct OngoingRow: View {
     enum Style { case compact, card, wideCard, hero, heroWide }
+    static let arrival = AnyTransition.scale(scale: 0.9, anchor: .top).combined(with: .opacity)
 
     @Environment(AppServices.self) private var services
     let activity: Activity

@@ -16,6 +16,8 @@ final class AppServices {
     let microphone = MicMuteService()
     /// Everything that is going on right now, most important first. For Home.
     private(set) var ongoing: [Activity] = []
+    /// Lyrics to show beside the player, if there are any and the user wants to see them.
+    var showsLyrics: Bool { settings.showsLyrics && media.nowPlaying != nil && lyrics.hasText }
     @ObservationIgnored let bridge = MenuBarAXBridge()
     @ObservationIgnored private let alarm: TimerAlarm
     @ObservationIgnored private let activities = LiveActivityManager()
@@ -98,6 +100,9 @@ final class AppServices {
             let id = NSScreen.containing(NSEvent.mouseLocation)?.displayID
             guard let window = id.flatMap({ self.windows[$0] }) ?? self.windows.values.first else { return false }
             return !window.isHidden && window.machine.canPresent
+        }
+        drag.isNear = { [weak self] in
+            NSScreen.containing(NSEvent.mouseLocation)?.displayID.flatMap { self?.windows[$0] }?.isNear(NSEvent.mouseLocation) ?? false
         }
         drag.onBegan = { [weak self] in
             guard let self, let id = NSScreen.containing(NSEvent.mouseLocation)?.displayID else { return }

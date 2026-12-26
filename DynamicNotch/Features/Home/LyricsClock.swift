@@ -6,17 +6,19 @@ struct LyricsClock<Content: View>: View {
     let item: NowPlaying
     /// Positions in seconds, in ascending order.
     let moments: [Double]
+    /// How much earlier than the song everything happens.
+    var lead: Double = 0
     @ViewBuilder let content: (Double) -> Content
     @State private var ticks = 0
 
     var body: some View {
         // Read, so that each tick draws anew.
         let _ = ticks
-        content(item.elapsed(at: .now))
+        content(item.elapsed(at: .now) + lead)
             .task(id: item) {
                 guard item.isPlaying, item.timestamp != .distantPast else { return }
                 for moment in moments {
-                    let wait = Self.date(of: moment, in: item).timeIntervalSinceNow
+                    let wait = Self.date(of: moment - lead, in: item).timeIntervalSinceNow
                     guard wait > 0 else { continue }
                     // A touch later, so that the line has begun for certain.
                     try? await Task.sleep(for: .seconds(wait + 0.01), tolerance: .milliseconds(15))

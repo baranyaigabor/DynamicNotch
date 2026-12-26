@@ -96,11 +96,12 @@ final class LyricsService {
     /// `nil` means the network failed. `.unavailable` means LRCLIB has no usable lyrics.
     private nonisolated static func lookup(_ query: Query, fetch: Fetch) async -> State? {
         do {
+            var exact: State?
             if !query.artist.isEmpty, let url = getURL(query) {
                 let (status, body) = try await fetch(request(url))
                 if status == 200 {
                     let found = answer(for: try JSONDecoder().decode(Record.self, from: body))
-                    if found != .unavailable { return found }
+                    if found != .unavailable { exact = found }
                 } else if status != 404 {
                     return nil
                 }
@@ -109,16 +110,15 @@ final class LyricsService {
                 let (status, body) = try await fetch(request(url))
                 switch status {
                 case 200:
-                    if let best = bestMatch(try JSONDecoder().decode([Record].self, from: body), for: query) {
-                        return answer(for: best)
-                    }
+                    let records = try JSONDecoder().decode([Record].self, from: body)
+                    if let found = exact ?? bestMatch(records, for: query).map(answer) { return agreed(found, with: records, for: query) }
                 case 404:
                     break
                 default:
-                    return nil
+                    return exact.map(tidied)
                 }
             }
-            return .unavailable
+            return exact.map(tidied) ?? .unavailable
         } catch {
             return nil
         }
@@ -215,6 +215,68 @@ final class LyricsService {
             if score > (best?.score ?? -1) { best = (score, record) }
         }
         return best?.record
+    }
+
+    // MARK: Timing
+
+    /// Volunteers time these lyrics by hand, and versions of one song differ by up to half a second, early
+    /// and late. Each line gets the middle of what independent versions for the same recording say.
+    private nonisolated static func agreed(_ state: State, with records: [Record], for query: Query) -> State {
+        guard case .synced(let lines) = state else { return state }
+        let title = normalize(query.title), wanted = Set(artists(query.artist))
+        let others = records.filter { record in
+            guard normalize(record.trackName ?? "") == title, let duration = record.duration, abs(duration - query.duration) <= 3 else { return false }
+            return wanted.isEmpty || !wanted.isDisjoint(with: Set(artists(record.artistName ?? "")))
+        }
+        return .synced(tidy(agree(lines, with: others.map { parseLRC($0.syncedLyrics ?? "") })))
+    }
+
+    private nonisolated static func tidied(_ state: State) -> State {
+        if case .synced(let lines) = state { .synced(tidy(lines)) } else { state }
+    }
+
+    nonisolated static func agree(_ lines: [LyricLine], with versions: [[LyricLine]]) -> [LyricLine] {
+        func plain(_ text: String) -> String { String(normalize(text).filter { $0.isLetter || $0.isNumber }) }
+        let texts = lines.map { plain($0.text) }
+        // For each version the times of the lines it has word for word at about the same place.
+        var opinions: [[Double?]] = [lines.map(\.time)]
+        for version in versions {
+            let known = version.map { (time: $0.time, text: plain($0.text)) }
+            let times = zip(lines, texts).map { line, text -> Double? in
+                text.isEmpty ? nil : known.filter { $0.text == text && abs($0.time - line.time) <= 1.5 }.min { abs($0.time - line.time) < abs($1.time - line.time) }?.time
+            }
+            guard times.count(where: { $0 != nil }) * 2 >= texts.count(where: { !$0.isEmpty }) else { continue }
+            // Most entries are copies of each other, and a copy is no second opinion.
+            let isCopy = opinions.contains { opinion in
+                median(zip(opinion, times).compactMap { a, b in a.flatMap { a in b.map { abs(a - $0) } } }).map { $0 < 0.06 } ?? true
+            }
+            if !isCopy { opinions.append(times) }
+        }
+        guard opinions.count > 1 else { return lines }
+        let shifts = lines.indices.map { index -> Double? in
+            let times = opinions.compactMap { $0[index] }
+            return times.count > 1 ? median(times).map { $0 - lines[index].time } : nil
+        }
+        var last = 0.0
+        return lines.indices.map { index in
+            // A line that no other version has moves along with the nearest one that does.
+            let shift = shifts[index] ?? shifts.indices.filter { shifts[$0] != nil }.min { abs($0 - index) < abs($1 - index) }.flatMap { shifts[$0] } ?? 0
+            last = max(last, lines[index].time + shift)
+            return LyricLine(time: last, text: lines[index].text)
+        }
+    }
+
+    /// Drops empty lines that only mark a breath. The dots are for real instrumental breaks.
+    nonisolated static func tidy(_ lines: [LyricLine]) -> [LyricLine] {
+        lines.indices.filter { index in
+            !lines[index].text.isEmpty || !lines.indices.contains(index + 1) || lines[index + 1].time - lines[index].time >= 4
+        }.map { lines[$0] }
+    }
+
+    private nonisolated static func median(_ values: [Double]) -> Double? {
+        guard !values.isEmpty else { return nil }
+        let sorted = values.sorted(), middle = sorted.count / 2
+        return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
     }
 
     /// "A, B & C feat. D" becomes ["a", "b", "c", "d"].

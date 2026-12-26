@@ -100,7 +100,7 @@ struct LyricParserTests {
 
 @MainActor
 struct LyricsServiceTests {
-    @Test func sameTrackMakesOneRequest() async {
+    @Test func sameTrackIsLookedUpOnce() async {
         let fake = FakeLRCLIB()
         await fake.route("/api/get", "Bohemian Rhapsody", 200, queenRecord)
         let service = LyricsService(fetch: { try await fake.handle($0) })
@@ -109,7 +109,7 @@ struct LyricsServiceTests {
         service.update(isEnabled: true, nowPlaying: song())
         await settle(service)
         let count = await fake.requests.count
-        #expect(count == 1)
+        #expect(count == 2)
         #expect(service.state == .synced([.init(time: 1, text: "Is this the real life?"), .init(time: 5.5, text: "Is this just fantasy?")]))
     }
 
@@ -233,5 +233,43 @@ struct LyricsClockTests {
         #expect(LyricsClock<EmptyView>.date(of: 42, in: item) == start + 6)
         // The position drawn at that date is the line's own.
         #expect(item.elapsed(at: LyricsClock<EmptyView>.date(of: 42, in: item)) == 42)
+    }
+}
+
+struct LyricsTimingTests {
+    private typealias Line = LyricsService.LyricLine
+    private func version(_ times: [Double], _ texts: [String] = ["One", "Two!", "Three", "Four"]) -> [LyricsService.LyricLine] {
+        zip(times, texts).map { .init(time: $0, text: $1) }
+    }
+    private func times(_ lines: [LyricsService.LyricLine]) -> [Double] { lines.map { ($0.time * 100).rounded() / 100 } }
+
+    @Test func takesTheMiddleOfIndependentVersions() {
+        let agreed = LyricsService.agree(version([0.5, 6.5, 12.6, 20]), with: [version([0.1, 6.2, 12.2, 19.6]), version([0.3, 6.3, 12.5, 19.7])])
+        #expect(times(agreed) == [0.3, 6.3, 12.5, 19.7])
+        #expect(agreed.map(\.text) == ["One", "Two!", "Three", "Four"])
+    }
+
+    @Test func copiesHaveOneVoice() {
+        let copy = version([0.1, 6.1, 12.1, 19.1])
+        // Three copies and the original version: two opinions, so the middle between them.
+        #expect(times(LyricsService.agree(version([0.5, 6.5, 12.5, 19.5]), with: [copy, copy, copy])) == [0.3, 6.3, 12.3, 19.3])
+    }
+
+    @Test func aLineOnlyOneVersionHasMovesWithItsNeighbour() {
+        let other = version([0.1, 6.1, 12.1], ["one", "two", "something else"])
+        #expect(times(LyricsService.agree(version([0.5, 6.5, 12.5, 19.5]), with: [other])) == [0.3, 6.3, 12.3, 19.3])
+    }
+
+    @Test func otherSongsAndNoVersionsChangeNothing() {
+        let own = version([0.5, 6.5, 12.5, 19.5])
+        #expect(LyricsService.agree(own, with: []) == own)
+        #expect(LyricsService.agree(own, with: [version([0.5, 6.5, 12.5, 19.5], ["a", "b", "c", "d"])]) == own)
+        // The same words far away belong to another verse or recording.
+        #expect(LyricsService.agree(own, with: [version([30, 36, 42, 49])]) == own)
+    }
+
+    @Test func breathsAreNoInstrumentalBreaks() {
+        let lines = version([0, 3, 4, 10, 16], ["One", "", "Two", "", "Three"])
+        #expect(LyricsService.tidy(lines).map(\.text) == ["One", "Two", "", "Three"])
     }
 }
