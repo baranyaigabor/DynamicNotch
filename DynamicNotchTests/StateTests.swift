@@ -36,6 +36,12 @@ struct StateTests {
         #expect(room / 2 >= NotchGeometry.bubbleGap + ScreenSharingPill.size.width)
     }
 
+    @Test func barReachesBelowTheCameraHousing() {
+        let geometry = NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117), restingSize: CGSize(width: 185, height: 32))
+        #expect(geometry.size(for: .compact(primary: Activity(kind: .microphone))).height == 33)
+        #expect(geometry.size(for: .idle).height == 32)
+    }
+
     @MainActor @Test func windowGrowsBeforeTheStateChanges() {
         let machine = NotchStateMachine(geometry: Self.notch)
         var seen: [(NotchState, NotchState)] = []
