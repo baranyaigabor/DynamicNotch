@@ -141,6 +141,13 @@ enum Snapshots {
         // 0:02:00 turned by +1 h, -5 min and +47 s.
         print("TIMER middle", wheels.map { NumberWheel.row(atMiddle: $0.contentView.bounds.midY) }, "expected", [2401, 5997, 6047])
         save("timer-wheels-turned.png")
+        let before = Haptics.detents
+        for _ in 0..<10 {
+            wheels[1].contentView.scroll(to: CGPoint(x: 0, y: wheels[1].contentView.bounds.minY + NumberWheel.rowHeight))
+            wheels[1].reflectScrolledClipView(wheels[1].contentView)
+            RunLoop.main.run(until: .now + 0.08)
+        }
+        print("TIMER detents felt for 10 minutes turned:", Haptics.detents - before)
         window.orderOut(nil)
     }
 
