@@ -14,13 +14,26 @@ struct StateTests {
     @Test func activitiesAreSortedByPriority() {
         #expect(NotchStateMachine.resolve(docked: false, expanded: nil, hud: nil, activities: [media]) == .compact(primary: media))
         #expect(NotchStateMachine.resolve(docked: false, expanded: nil, hud: nil, activities: [media, timer, recording])
-            == .split(primary: recording, secondary: timer))
+            == .split(primary: timer, secondary: media))
+        #expect(NotchStateMachine.resolve(docked: false, expanded: nil, hud: nil, activities: [recording, media]) == .split(primary: media, secondary: recording))
     }
 
     @Test func strongerInputsWin() {
         #expect(NotchStateMachine.resolve(docked: false, expanded: nil, hud: hud, activities: [media]) == .hud(type: hud))
         #expect(NotchStateMachine.resolve(docked: false, expanded: .shelf, hud: hud, activities: [media]) == .expanded(tab: .shelf))
         #expect(NotchStateMachine.resolve(docked: true, expanded: .shelf, hud: hud, activities: [media]) == .siriAura)
+    }
+
+    @Test(arguments: [notch, island]) func siriAndScreenSharingKeepTheRestingShape(geometry: NotchGeometry) {
+        for state in [NotchState.siriAura, .compact(primary: recording)] {
+            #expect(geometry.size(for: state) == geometry.restingSize)
+            #expect(geometry.bottomRadius(for: state) == geometry.bottomRadius(for: .idle) && geometry.topRadius(for: state) == 0)
+        }
+        #expect(NotchState.compact(primary: recording).detached == recording)
+        #expect(NotchState.compact(primary: media).detached == nil)
+        // The pill next to the notch has to fit into the window.
+        let room = geometry.windowSize(for: .compact(primary: recording)).width - geometry.restingSize.width
+        #expect(room / 2 >= NotchGeometry.bubbleGap + ScreenSharingPill.size.width)
     }
 
     @MainActor @Test func windowGrowsBeforeTheStateChanges() {
@@ -50,7 +63,7 @@ struct StateTests {
 
     @Test(arguments: [notch, island]) func windowsArePinnedToTheTopCentre(geometry: NotchGeometry) {
         for state in [NotchState.idle, .compact(primary: media), .expanded(tab: .home), .hud(type: hud), .siriAura] {
-            let frame = geometry.windowFrame(for: geometry.windowSize(for: state, auraWidth: 520))
+            let frame = geometry.windowFrame(for: geometry.windowSize(for: state))
             #expect(frame.maxY == Self.screen.maxY)
             #expect(abs(frame.midX - Self.screen.midX) <= 1)
         }
