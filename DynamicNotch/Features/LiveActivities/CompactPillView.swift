@@ -23,11 +23,30 @@ struct SplitBubbleView: View {
     let size: CGFloat
 
     var body: some View {
-        ActivityLeading(activity: activity)
-            .font(.system(size: 12, weight: .semibold))
-            .frame(width: size, height: size)
-            .background(.black, in: .circle)
-            .overlay { if let progress = activity.progress { ProgressRing(progress: progress).padding(2) } }
+        if activity.kind == .recording { ScreenSharingPill() } else {
+            ActivityLeading(activity: activity)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: size, height: size)
+                .background(.black, in: .circle)
+                .overlay { if let progress = activity.progress { ProgressRing(progress: progress).padding(2) } }
+        }
+    }
+}
+
+/// The same button macOS puts in the menu bar while an app sees the screen.
+struct ScreenSharingPill: View {
+    nonisolated static let size = CGSize(width: 40, height: 23)
+
+    var body: some View {
+        Image(systemName: "rectangle.inset.filled.and.person.filled")
+            .symbolRenderingMode(.hierarchical)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.white)
+            .frame(width: Self.size.width, height: Self.size.height)
+            .background(.indigo, in: .capsule)
+            .accessibilityElement()
+            .accessibilityLabel("An app can see the screen")
+            .help("An app can see the screen")
     }
 }
 
@@ -38,7 +57,7 @@ private struct ActivityLeading: View {
     var body: some View {
         switch activity.kind {
         case .media: ArtworkView(image: services.media.artwork, size: 22, radius: 6)
-        case .recording: Image(systemName: "record.circle.fill").foregroundStyle(.red).accessibilityLabel("Screen is being recorded")
+        case .recording: ScreenSharingPill()
         case .camera: Image(systemName: "video.fill").foregroundStyle(.green).accessibilityLabel("Camera in use")
         case .microphone: Image(systemName: "mic.fill").foregroundStyle(.orange).accessibilityLabel("Microphone in use")
         case .timer: Image(systemName: activity.isRinging ? "bell.fill" : activity.isPaused ? "pause.fill" : "timer").foregroundStyle(.orange).accessibilityLabel("Timer")

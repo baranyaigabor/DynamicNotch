@@ -76,6 +76,8 @@ struct NotchRootView: View {
         switch machine.state {
         case .idle, .siriAura:
             EmptyView()
+        case .compact(let activity) where activity.kind == .recording:
+            EmptyView()
         case .compact(let activity), .split(let activity, _):
             CompactPillView(activity: activity, cameraWidth: geometry.cameraWidth)
                 .padding(.horizontal, inset)

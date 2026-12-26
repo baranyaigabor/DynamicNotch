@@ -7,13 +7,14 @@ struct Activity: Identifiable, Equatable, Sendable {
 
         var priority: Int {
             switch self {
-            case .recording: 100
             case .camera: 90
             case .meeting: 80
             case .timer: 70
             case .microphone: 60
             case .download: 50
             case .media: 40
+            // Some apps watch the screen all day. That must not push out what the user is doing.
+            case .recording: 35
             case .bridged: 30
             }
         }

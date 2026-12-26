@@ -23,10 +23,11 @@ enum NotchState: Equatable {
 
     var isExpanded: Bool { if case .expanded = self { true } else { false } }
 
-    /// What floats next to the surface.
+    /// What floats next to the surface. Screen sharing alone leaves the notch at rest.
     var detached: Activity? {
         switch self {
         case .split(_, let secondary): secondary
+        case .compact(let activity) where activity.kind == .recording: activity
         default: nil
         }
     }
@@ -34,6 +35,7 @@ enum NotchState: Equatable {
     var isAtRest: Bool {
         switch self {
         case .idle, .siriAura: true
+        case .compact(let activity): activity.kind == .recording
         default: false
         }
     }
