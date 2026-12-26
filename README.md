@@ -27,6 +27,7 @@
 | 📅 **Calendar** | Endless day wheel, daily events and a one-click **Join** for Zoom, Meet and Teams |
 | 📥 **Shelf** | Opens when you drag a file. Keep references, preview with Quick Look, drag them out again |
 | 📡 **AirDrop** | Drop files on the zone to open the native AirDrop sheet |
+| ⏱ **Timer** | Presets and scroll wheels for any length, like on the Apple Watch. Rings with a bell and a buzz on your trackpad, for up to a minute |
 | 🟢 **Live Activities** | Timer, downloads, meeting countdown, camera, microphone and screen recording |
 | 🔊 **System feedback** | Volume, brightness, charging and Bluetooth devices |
 | ✨ **Siri and Spotlight** | Docks the system panel below the notch, with a colored aura for Siri |
@@ -35,6 +36,7 @@
 <div align="center">
 <img src="assets/screenshots/notch-shelf.png" width="49%" alt="Shelf"> <img src="assets/screenshots/island-home.png" width="49%" alt="Floating island">
 <img src="assets/screenshots/notch-split.png" width="49%" alt="Two activities"> <img src="assets/screenshots/island-siri.png" width="49%" alt="Siri aura">
+<img src="assets/screenshots/notch-timer.png" width="49%" alt="Custom timer with scroll wheels">
 </div>
 
 <div align="center">
