@@ -130,7 +130,7 @@ private struct FileRow: View {
             withAnimation(.smooth(duration: 0.35)) { position.scrollTo(x: CGFloat(min(max(first + offset, 0), last)) * step) }
         } label: {
             Image(systemName: symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
-                .frame(width: 22).frame(maxHeight: .infinity).contentShape(.rect)
+                .padding(.horizontal, 16).frame(maxHeight: .infinity).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(isAtEnd)

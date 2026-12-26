@@ -343,7 +343,7 @@ enum Snapshots {
         func click(_ side: CGFloat) {
             guard let scroll = find(host) else { return }
             let frame = scroll.convert(scroll.bounds, to: nil)
-            let point = CGPoint(x: side < 0 ? frame.minX - 11 : frame.maxX + 11, y: frame.midY)
+            let point = CGPoint(x: side < 0 ? frame.minX - 19 : frame.maxX + 19, y: frame.midY)
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                   windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(event) }
