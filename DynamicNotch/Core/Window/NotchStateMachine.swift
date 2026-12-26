@@ -85,11 +85,17 @@ final class NotchStateMachine {
     /// What the right half of Home shows. Every opening starts with the lyrics and activities, or with a ringing timer.
     var panel = HomePanel.main
 
+    /// On its way out of sight or there already. Nothing opens or shows until it is back.
+    private(set) var isTucked = false
+    /// Above the edge of the display.
+    private(set) var isAway = false
+
     @ObservationIgnored private(set) var expandedTab: NotchTab?
     @ObservationIgnored private var hud: HUDType?
     @ObservationIgnored private var activities: [Activity] = []
     @ObservationIgnored private var docked = false
     @ObservationIgnored private var hudTask: Task<Void, Never>?
+    @ObservationIgnored private var slideTask: Task<Void, Never>?
     /// Called right before the animation, so the window can grow first.
     @ObservationIgnored var willTransition: ((NotchState) -> Void)?
 
@@ -118,6 +124,7 @@ final class NotchStateMachine {
 
     /// The next opening shows the same tab again, unless it only opened for a file on its way in.
     func expand(_ tab: NotchTab? = nil, remembers: Bool = true) {
+        guard !isTucked else { return }
         let rings = activities.contains(where: \.isRinging)
         if expandedTab == nil { panel = rings ? .timer : .main }
         let wanted = tab ?? (rings ? .home : lastTab)
@@ -129,6 +136,28 @@ final class NotchStateMachine {
     }
 
     func collapse() { expandedTab = nil; refresh() }
+
+    /// First shrinks into the resting notch and then slides out over the edge. Comes back the other way round:
+    /// down, and then open to what is going on.
+    func tuck(_ tucked: Bool) {
+        guard tucked != isTucked else { return }
+        isTucked = tucked
+        if tucked { expandedTab = nil; hud = nil }
+        slideTask?.cancel()
+        let isCalm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard tucked else {
+            withAnimation(isCalm ? .easeOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 0.86)) { isAway = false }
+            return refresh(delay: isCalm ? 0 : 0.14)
+        }
+        let isResting = state == .idle
+        refresh()
+        // In a step of its own: two animations started together would run as one.
+        slideTask = Task { [weak self] in
+            if !isResting, !isCalm { try? await Task.sleep(for: .milliseconds(150)) }
+            guard !Task.isCancelled, let self else { return }
+            withAnimation(isCalm ? .easeOut(duration: 0.15) : .easeIn(duration: 0.18)) { self.isAway = true }
+        }
+    }
 
     func setActivities(_ new: [Activity]) {
         // Already open while the timer ends: show it right there.
@@ -142,7 +171,7 @@ final class NotchStateMachine {
         refresh()
     }
 
-    var canPresent: Bool { expandedTab == nil && !docked }
+    var canPresent: Bool { expandedTab == nil && !docked && !isTucked }
 
     /// Transient feedback: one shot, 1.5 s, restarted by the next event.
     func present(_ type: HUDType) {
@@ -168,11 +197,11 @@ final class NotchStateMachine {
 
     func undock() { guard docked else { return }; docked = false; refresh() }
 
-    private func refresh() {
-        let next = Self.resolve(docked: docked, expanded: expandedTab, hud: hud, activities: activities)
+    private func refresh(delay: Double = 0) {
+        let next = isTucked ? .idle : Self.resolve(docked: docked, expanded: expandedTab, hud: hud, activities: activities)
         guard next != state else { return }
         willTransition?(next)
         // Leaving should feel immediate, so it is shorter and does not bounce.
-        withAnimation(next == .idle || state.isExpanded ? Self.closing : Self.animation) { state = next }
+        withAnimation((next == .idle || state.isExpanded ? Self.closing : Self.animation).delay(delay)) { state = next }
     }
 }

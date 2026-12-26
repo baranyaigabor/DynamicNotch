@@ -36,6 +36,9 @@ final class FullscreenMonitor {
         }
     }
 
+    /// Looks right now, for a moment at which the answer decides something.
+    func refresh() { if !tokens.isEmpty { evaluate() } }
+
     private func evaluate() {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []

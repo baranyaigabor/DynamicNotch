@@ -16,6 +16,9 @@ final class NotchWindowController {
     private var isDragging = false
     private var lastExit = Date.distantPast
     private(set) var isHidden = false
+    /// Mission Control is open.
+    private var isSpread = false
+    private var hideTask: Task<Void, Never>?
     private var scroll = CGSize.zero
     private var scrollHandled = false
 
@@ -45,6 +48,7 @@ final class NotchWindowController {
     func close() {
         settleTask?.cancel()
         hoverTask?.cancel()
+        hideTask?.cancel()
         watchPointer(false)
         panel.orderOut(nil)
         panel.contentView = nil
@@ -57,7 +61,29 @@ final class NotchWindowController {
     func setHidden(_ hidden: Bool) {
         guard hidden != isHidden else { return }
         isHidden = hidden
-        if hidden { machine.collapse(); panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+        settle()
+    }
+
+    func setSpread(_ spread: Bool) {
+        guard spread != isSpread else { return }
+        isSpread = spread
+        settle()
+    }
+
+    /// Slides away first and leaves the screen after that. Coming back it is there before it slides down.
+    private func settle() {
+        hideTask?.cancel()
+        let isAway = isHidden || isSpread
+        // The pointer passes here on its way to the desktops at the top.
+        panel.ignoresMouseEvents = isAway || machine.state == .siriAura
+        if isAway { hoverTask?.cancel() }
+        if !isHidden, !panel.isVisible { panel.orderFrontRegardless() }
+        machine.tuck(isAway)
+        guard isHidden else { return }
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled, let self, self.isHidden { self.panel.orderOut(nil) }
+        }
     }
 
     // MARK: Window size
@@ -83,7 +109,7 @@ final class NotchWindowController {
 
     private func apply(_ size: CGSize, for state: NotchState) {
         let geometry = machine.geometry
-        panel.ignoresMouseEvents = state == .siriAura
+        panel.ignoresMouseEvents = state == .siriAura || isHidden || isSpread
         panel.setFrame(geometry.windowFrame(for: size), display: false)
         let surface = geometry.size(for: state)
         // Exactly the black shape: no canvas, no gap above an island, no flared corners.
