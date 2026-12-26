@@ -90,6 +90,7 @@
 		A3DB6F48ACFFCBC8E640E9D2 /* AccessibilitySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6D42531EE8D5227D8BBBFC /* AccessibilitySupport.swift */; };
 		A404ACCBBAA16151F24E3D58 /* AdapterStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E9982AAB9EC4B42F4794D3 /* AdapterStream.swift */; };
 		A9C59E11E899457B5E1FF8E1 /* now_playing.m in Sources */ = {isa = PBXBuildFile; fileRef = 09D1D62BF495A1BEDB8AB37C /* now_playing.m */; };
+		A9EA702CE25F63AC9B986A62 /* Symbols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56F12F0319E9B93064AE791D /* Symbols.swift */; };
 		AB0AE2F509F936C6815D3359 /* TimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B8DE101032843F38C7BBF3 /* TimerTests.swift */; };
 		AF498E2CE93C89AE23D14E49 /* AgentSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4903682D40D969900856AF20 /* AgentSchedule.swift */; };
 		B07E1B76FA9F0E1A02A27AFB /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92284373299FA95C3C937611 /* AppSettings.swift */; };
@@ -204,6 +205,7 @@
 		4F631F90321DDF4B61297DDA /* ParentWatch.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ParentWatch.m; sourceTree = "<group>"; };
 		4F7AA3C47E4FFD34D59D85FC /* CoreAudioSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreAudioSupport.swift; sourceTree = "<group>"; };
 		567FA05374FBD109FBC1EE5B /* SiriAuraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriAuraView.swift; sourceTree = "<group>"; };
+		56F12F0319E9B93064AE791D /* Symbols.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Symbols.swift; sourceTree = "<group>"; };
 		57FB9780231C1666D7EA29D8 /* CalendarPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarPreviewView.swift; sourceTree = "<group>"; };
 		580B3F669E5765324B22F714 /* MediaRemoteService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaRemoteService.swift; sourceTree = "<group>"; };
 		59E9982AAB9EC4B42F4794D3 /* AdapterStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterStream.swift; sourceTree = "<group>"; };
@@ -432,6 +434,7 @@
 				4F7AA3C47E4FFD34D59D85FC /* CoreAudioSupport.swift */,
 				B58D3DCBC820BF7656C161F4 /* Haptics.swift */,
 				190D130901136BB909C68E9C /* IslandStyles.swift */,
+				56F12F0319E9B93064AE791D /* Symbols.swift */,
 				B6F265757B16967303F666C7 /* TrackpadActuator.swift */,
 			);
 			path = Support;
@@ -974,6 +977,7 @@
 				651AD7E55F6A188A0B4B6C9C /* ShelfView.swift in Sources */,
 				C14E3CB6D18376D8C73A2A41 /* SiriAuraView.swift in Sources */,
 				3DEA2D2C08266E864911430B /* Snapshots.swift in Sources */,
+				A9EA702CE25F63AC9B986A62 /* Symbols.swift in Sources */,
 				0A2CFD91BB9B89B9264AB36C /* SystemHUDMonitor.swift in Sources */,
 				494BACD77C3D0EDE74A703AC /* SystemHUDView.swift in Sources */,
 				FBECD696D8563F7AEFCB522C /* TimerAlarm.swift in Sources */,

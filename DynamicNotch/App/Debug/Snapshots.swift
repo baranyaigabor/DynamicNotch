@@ -43,6 +43,9 @@ enum Snapshots {
             services.timer.cancel()
             shot("\(name)-shelf", geometry, services, folder) { $0.expand(.shelf) }
             shot("\(name)-agents", geometry, services, folder) { $0.expand(.agents) }
+            if name == "notch" {
+                scheduleShots(geometry, services, folder)
+            }
             shot("\(name)-reminders", geometry, services, folder) { $0.expand(.reminders) }
             services.microphone.loadPreview(inCall: true, muted: false)
             shot("\(name)-mic-call", geometry, services, folder) { $0.expand(.home) }
@@ -189,6 +192,18 @@ enum Snapshots {
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: name + ".png"))
         window.orderOut(nil)
+    }
+
+    private static func scheduleShots(_ geometry: NotchGeometry, _ services: AppServices, _ folder: URL) {
+        let calendar = Calendar.current, draft = AgentComposerDraft.shared
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: .now)) ?? .now
+        AgentsView.showsSchedule = true
+        defer { AgentsView.showsSchedule = false; draft.schedule = .now }
+        for (name, schedule) in [("now", AgentTask.Schedule.now), ("once", .once(tomorrow.addingTimeInterval(9 * 3600))), ("daily", .daily(hour: 9, minute: 0)),
+                                 ("weekdays", .weekdays(hour: 8, minute: 30)), ("weekly", .weekly(weekday: 7, hour: 20, minute: 0)), ("past", .once(.now - 3600))] {
+            draft.schedule = schedule
+            shot("notch-schedule-\(name)", geometry, services, folder) { $0.expand(.agents) }
+        }
     }
 }
 

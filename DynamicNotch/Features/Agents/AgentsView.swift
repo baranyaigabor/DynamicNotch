@@ -24,7 +24,13 @@ struct AgentsView: View {
     @Environment(AppServices.self) private var services
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft = AgentComposerDraft.shared
+    #if DEBUG
+    /// Snapshots cannot click, so they open the tab with this panel.
+    static var showsSchedule = false
+    @State private var panel: Panel = showsSchedule ? .schedule : .main
+    #else
     @State private var panel: Panel = .main
+    #endif
     @FocusState private var isPromptFocused: Bool
 
     private enum Panel: Equatable {
@@ -246,17 +252,17 @@ struct AgentsView: View {
                 withAnimation(transitionAnimation) { panel = .schedule }
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: draft.schedule == .now ? "clock" : "calendar.badge.clock")
+                    Image(systemName: isPast ? "clock.badge.exclamationmark" : (draft.schedule == .now ? "clock" : "calendar.badge.clock"))
                         .font(.system(size: 10, weight: .semibold))
                     Text(draft.schedule.shortLabel)
                         .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                         .lineLimit(1)
                 }
                 .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(draft.schedule == .now ? Color.secondary : Color.white)
+                .foregroundStyle(isPast ? Color.orange : (draft.schedule == .now ? Color.secondary : Color.white))
                 .padding(.horizontal, 7)
                 .frame(minHeight: 24, maxHeight: 24)
-                .background(draft.schedule == .now ? .white.opacity(0.07) : .blue.opacity(0.28), in: .capsule)
+                .background(isPast ? .orange.opacity(0.22) : (draft.schedule == .now ? .white.opacity(0.07) : .blue.opacity(0.28)), in: .capsule)
                 .contentShape(.capsule)
             }
             .buttonStyle(.plain)
@@ -445,7 +451,7 @@ struct AgentsView: View {
     @ViewBuilder private var taskList: some View {
         if agentService.tasks.isEmpty {
             VStack(spacing: 6) {
-                Image(systemName: "sparkles")
+                Image(symbol: AppSymbol.agent)
                     .font(.system(size: 20))
                     .foregroundStyle(.tertiary)
                 Text("No tasks yet")
@@ -543,12 +549,17 @@ extension AgentTask.Schedule {
             if calendar.isDateInTomorrow(date) { return "Tmrw \(time)" }
             return "\(date.formatted(.dateTime.month(.abbreviated).day())) \(time)"
         case .daily(let h, let m):
-            return String(format: "Daily %02d:%02d", h, m)
+            return "Daily \(Self.formatTime(hour: h, minute: m))"
         case .weekdays(let h, let m):
-            return String(format: "M–F %02d:%02d", h, m)
+            return "M–F \(Self.formatTime(hour: h, minute: m))"
         case .weekly(let weekday, let h, let m):
             let day = Calendar.current.shortWeekdaySymbols[max(0, min(6, weekday - 1))]
-            return String(format: "%@ %02d:%02d", day, h, m)
+            return "\(day) \(Self.formatTime(hour: h, minute: m))"
         }
+    }
+
+    private static func formatTime(hour: Int, minute: Int) -> String {
+        let date = Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now
+        return date.formatted(.dateTime.hour().minute())
     }
 }

@@ -23,7 +23,7 @@ struct SystemHUDView: View {
             label(pluggedIn ? "Charging" : percent <= 20 ? "Low Battery" : "On Battery",
                   pluggedIn ? "bolt.fill" : "battery.25percent", pluggedIn ? .green : percent <= 20 ? .red : .white)
         case .bluetooth(let name, let symbol, _, _): label(name, symbol, .white)
-        case .agent(let name, _): label(name, "sparkles", .purple)
+        case .agent(let name, _): label(name, AppSymbol.agent, .purple)
         }
     }
 
@@ -42,7 +42,7 @@ struct SystemHUDView: View {
 
     private func label(_ title: String, _ symbol: String, _ tint: Color, variable: Double? = nil) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol, variableValue: variable).foregroundStyle(tint).frame(width: 18)
+            Image(symbol: symbol, variable: variable).foregroundStyle(tint).frame(width: 18)
             Text(title).lineLimit(1)
         }
     }
