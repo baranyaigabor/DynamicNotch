@@ -10,6 +10,9 @@ final class CampoDockingService {
         let showsAura: Bool
     }
 
+    #if DEBUG
+    static var trace: ((String) -> Void)?
+    #endif
     static let campo = "com.apple.campo"
     static let targets = [campo, "com.apple.Siri", "com.apple.Spotlight"]
 
@@ -24,6 +27,10 @@ final class CampoDockingService {
     private var dock: Dock?
     private var dockedPID: pid_t?
     private var phase = Phase.closed
+    private var slide: Task<Void, Never>?
+    /// Where the docked panel is, in screen coordinates with the origin at the top left.
+    private var panelFrame = CGRect.zero
+    private var dismissedAt = Date.distantPast
 
     func start() {
         guard workspaceTokens.isEmpty, AXIsProcessTrusted() else { return }
@@ -41,6 +48,7 @@ final class CampoDockingService {
         workspaceTokens = []
         observers = [:]
         recheck?.cancel()
+        slide?.cancel()
         phase = .closed
         update(nil, pid: nil)
     }
@@ -75,38 +83,72 @@ final class CampoDockingService {
         guard let observer = observers[pid], dockedPID == nil || dockedPID == pid else { return }
         // Accessibility reports a resize before the window list does, so geometry comes
         // from there. Only visibility needs the window list: a hidden panel stays alive.
-        guard let window = Self.floatingWindow(of: observer.application), Self.isVisible(pid),
-              let size = window.size, let origin = window.position,
-              let screen = NSScreen.screens.first(where: { $0.displayID.map { CGDisplayBounds($0).contains(CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2)) } ?? false }),
-              let displayID = screen.displayID, let surfaceBottom = surfaceBottom?(displayID) else {
+        // Displays without a notch are left alone: Siri stays where macOS or the user put it.
+        guard let window = Self.floatingWindow(of: observer.application), Self.isVisible(pid), let frame = window.frame,
+              let display = Self.display(containing: frame), let surfaceBottom = surfaceBottom?(display.id) else {
+            slide?.cancel()
             phase = .closed
             if dockedPID == pid { update(nil, pid: nil) }
             return
         }
-        let display = CGDisplayBounds(displayID)
-        phase = Self.nextPhase(phase, isCanvas: size.width > display.width * 0.8)
+        let isCanvas = Self.isCanvas(frame, display: display.bounds)
+        phase = Self.nextPhase(phase, isCanvas: isCanvas, isDismissed: Date.now.timeIntervalSince(dismissedAt) < 1)
+        if isCanvas { slide?.cancel() }
         switch phase {
         case .closed, .closing:
             update(nil, pid: nil)
-        case .opening:
-            update(Dock(displayID: displayID, showsAura: showsAura), pid: pid)
+        case .opening, .resizing:
+            update(Dock(displayID: display.id, showsAura: showsAura), pid: pid)
         case .open:
-            update(Dock(displayID: displayID, showsAura: showsAura), pid: pid)
-            let target = Self.dockedOrigin(panel: size, display: display, surfaceBottom: surfaceBottom)
-            if hypot(origin.x - target.x, origin.y - target.y) > 1 { window.move(to: target) }
+            update(Dock(displayID: display.id, showsAura: showsAura), pid: pid)
+            let target = Self.dockedOrigin(panel: frame.size, display: display.bounds, surfaceBottom: surfaceBottom)
+            panelFrame = CGRect(origin: target, size: frame.size)
+            if hypot(frame.minX - target.x, frame.minY - target.y) > 1 { move(window, from: frame, to: target) }
         }
     }
 
-    enum Phase { case closed, opening, open, closing }
+    /// A short slide instead of a jump. It ends at once when Siri changes its window meanwhile:
+    /// moving the canvas would shift everything Siri draws and where it opens next.
+    private func move(_ window: AXUIElement, from start: CGRect, to target: CGPoint) {
+        slide?.cancel()
+        slide = Task {
+            let steps = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 1 : 10
+            for step in 1...steps {
+                guard !Task.isCancelled, window.frame?.size == start.size else { return }
+                let point = Self.slidePoint(from: start.origin, to: target, progress: Double(step) / Double(steps))
+                #if DEBUG
+                Self.trace?("MOVE \(Int(start.width))x\(Int(start.height)) to \(point)")
+                #endif
+                window.move(to: point)
+                try? await Task.sleep(for: .milliseconds(12))
+            }
+        }
+    }
 
-    /// Siri animates inside a transparent window as wide as the display. It shows that
-    /// canvas first, shrinks to the real panel, and returns to the canvas to close.
-    nonisolated static func nextPhase(_ phase: Phase, isCanvas: Bool) -> Phase {
+    /// Fast at first, gentle at the end.
+    nonisolated static func slidePoint(from start: CGPoint, to target: CGPoint, progress: Double) -> CGPoint {
+        let eased = 1 - pow(1 - min(max(progress, 0), 1), 3)
+        return CGPoint(x: (start.x + (target.x - start.x) * eased).rounded(), y: (start.y + (target.y - start.y) * eased).rounded())
+    }
+
+    enum Phase { case closed, opening, open, resizing, closing }
+
+    /// Siri animates inside a transparent window as wide as the display: while it opens,
+    /// whenever the panel changes its size, and while it closes. Only the user's own
+    /// Escape or click elsewhere tells the last two apart.
+    nonisolated static func nextPhase(_ phase: Phase, isCanvas: Bool, isDismissed: Bool) -> Phase {
         guard isCanvas else { return .open }
+        if phase == .closing || isDismissed { return .closing }
         switch phase {
         case .closed, .opening: return .opening
-        case .open, .closing: return .closing
+        default: return .resizing
         }
+    }
+
+    nonisolated static func isCanvas(_ frame: CGRect, display: CGRect) -> Bool { frame.width > display.width * 0.8 }
+
+    private static func display(containing frame: CGRect) -> (id: CGDirectDisplayID, bounds: CGRect)? {
+        NSScreen.screens.compactMap(\.displayID).map { ($0, CGDisplayBounds($0)) }.first { $0.1.contains(CGPoint(x: frame.midX, y: frame.midY)) }
     }
 
     nonisolated static func dockedOrigin(panel: CGSize, display: CGRect, surfaceBottom: CGFloat) -> CGPoint {
@@ -135,8 +177,14 @@ final class CampoDockingService {
     /// The monitor exists only while something is docked.
     private func watchInput() {
         guard inputToken == nil else { return }
+        // The shortcut that opened the panel does not count.
+        dismissedAt = .distantPast
         inputToken = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
             guard let self, let pid = self.dockedPID, event.type == .leftMouseDown || [53, 36, 49].contains(event.keyCode) else { return }
+            let point = event.cgEvent?.location ?? .zero
+            if event.type == .leftMouseDown ? !self.panelFrame.contains(point) : event.keyCode == 53 || (event.keyCode == 49 && !event.modifierFlags.isDisjoint(with: [.command, .option, .control])) {
+                self.dismissedAt = .now
+            }
             self.evaluateSoon(pid, self.dock?.showsAura ?? true)
         }
     }
