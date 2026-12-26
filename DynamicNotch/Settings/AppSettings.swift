@@ -42,7 +42,7 @@ final class AppSettings {
     var customTimer: Int { didSet { save(customTimer, "customTimer") } }
 
     var media: Bool { didSet { save(media, "media") } }
-    /// Sends the track title, artist, album and length to LRCLIB. Off by default because it uses the network.
+    /// Sends the track title, artist, album and length to LRCLIB, and loads the singers of known songs from GitHub. Off by default because it uses the network.
     var onlineLyrics: Bool { didSet { save(onlineLyrics, "onlineLyrics") } }
     /// The button in the player. Only matters while a song has lyrics.
     var showsLyrics: Bool { didSet { save(showsLyrics, "showsLyrics") } }

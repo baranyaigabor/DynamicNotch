@@ -388,11 +388,12 @@ enum Snapshots {
         let text = ["Streetlights hum a quiet tune", "Paper moons above the bay", "We were running out of June", "Now the night is here to stay", "",
                     "Hold the skyline in your hands, let the colors carry on", "Every window is a star", "Tell me when the dark is gone", "I will find you where you are"]
         let lyrics = LyricsService.State.synced(text.enumerated().map { .init(time: 68 + Double($0.offset) * 5.5, text: $0.element) })
+        let duet = LyricsService.State.synced(text.enumerated().map { .init(time: 68 + Double($0.offset) * 5.5, text: $0.element, isSecond: [3, 5, 8].contains($0.offset)) })
         let timer = Activity(kind: .timer, title: "Timer", startedAt: .now - 46, endsAt: .now + 754)
         let many = [Activity(kind: .meeting, title: "Design review", endsAt: .now + 272, url: URL(string: "https://meet.google.com/x")), timer,
                     Activity(kind: .agent, title: "Compare the three cheapest flights to Lisbon", startedAt: .now - 42),
                     Activity(kind: .download, title: "Xcode_27.4_beta.xip", progress: 0.62)]
-        for (label, state, ongoing) in [("home", LyricsService.State.unavailable, [Activity]()), ("home-lyrics", lyrics, []), ("home-lyrics-timer", lyrics, [timer]),
+        for (label, state, ongoing) in [("home", LyricsService.State.unavailable, [Activity]()), ("home-lyrics", lyrics, []), ("home-duet", duet, []), ("home-lyrics-timer", lyrics, [timer]),
                                         ("home-lyrics-many", lyrics, many), ("home-plain", .plain(text.joined(separator: "\n")), []),
                                         ("home-activity", .unavailable, [timer]), ("home-activities", .unavailable, many)] {
             services.lyrics.loadPreview(state, for: item)

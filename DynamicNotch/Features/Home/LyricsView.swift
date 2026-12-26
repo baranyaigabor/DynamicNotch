@@ -45,6 +45,7 @@ struct LyricsView: View {
         let hasIntro = (lines.first?.time ?? 0) >= Self.introGapThreshold
         let targetID = activeIndex ?? (hasIntro ? Self.introID : 0)
         let canSeek = item.supports(.seek)
+        let isDuet = lines.contains(where: \.isSecond)
 
         return ScrollViewReader { proxy in
             ScrollView(.vertical) {
@@ -78,7 +79,7 @@ struct LyricsView: View {
                                     .id(index)
                             }
                         } else {
-                            lyricRow(line: line, index: index, isActive: isActive, distance: distance, canSeek: canSeek)
+                            lyricRow(line: line, index: index, isActive: isActive, distance: distance, canSeek: canSeek, isDuet: isDuet)
                                 .id(index)
                         }
                     }
@@ -115,7 +116,7 @@ struct LyricsView: View {
         .accessibilityLabel("Synced lyrics")
     }
 
-    private func lyricRow(line: LyricsService.LyricLine, index: Int, isActive: Bool, distance: Int, canSeek: Bool) -> some View {
+    private func lyricRow(line: LyricsService.LyricLine, index: Int, isActive: Bool, distance: Int, canSeek: Bool, isDuet: Bool) -> some View {
         let isHovered = hoveredIndex == index && canSeek
         let opacity = lineOpacity(isActive: isActive, distance: distance, isHovered: isHovered)
         let blur = lineBlur(isActive: isActive, distance: distance)
@@ -131,13 +132,15 @@ struct LyricsView: View {
             Text(line.text)
                 .font(.system(size: 15.5, weight: .bold))
                 .foregroundStyle(.white.opacity(opacity))
-                .multilineTextAlignment(.leading)
+                .multilineTextAlignment(line.isSecond ? .trailing : .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                // Two singers leave each other some room, or long lines would fill both sides.
+                .padding(line.isSecond ? .leading : .trailing, isDuet ? 44 : 0)
+                .frame(maxWidth: .infinity, minHeight: 24, alignment: line.isSecond ? .trailing : .leading)
                 .padding(.horizontal, 4)
                 .padding(.vertical, 2)
                 .background(.white.opacity(isHovered ? 0.08 : 0), in: .rect(cornerRadius: 7, style: .continuous))
-                .scaleEffect(scale, anchor: .leading)
+                .scaleEffect(scale, anchor: line.isSecond ? .trailing : .leading)
                 .blur(radius: blur)
                 .contentShape(.rect)
         }

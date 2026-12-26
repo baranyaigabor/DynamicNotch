@@ -10,7 +10,7 @@ final class AppServices {
     let calendar = CalendarService()
     let shelf: ShelfStore
     let timer = TimerService()
-    let lyrics = LyricsService()
+    let lyrics = LyricsService(sides: LyricSides())
     let agents = AgentTaskService()
     let reminders = ReminderService()
     let microphone = MicMuteService()

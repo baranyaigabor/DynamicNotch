@@ -107,7 +107,7 @@ private struct HomeSettings: View {
                 Toggle("Show what is playing", isOn: $settings.media)
                 Toggle(isOn: $settings.onlineLyrics) {
                     Text("Lyrics")
-                    Text("Sends the song title, artist, album and length to lrclib.net. Only for music apps.")
+                    Text("Sends the song title, artist, album and length to lrclib.net, and loads who sings which line from GitHub. Only for music apps.")
                 }
                 .disabled(!settings.media)
             }
