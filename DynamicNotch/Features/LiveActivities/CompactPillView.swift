@@ -33,6 +33,19 @@ struct SplitBubbleView: View {
     }
 }
 
+/// Green for the camera, orange for the microphone, as on the iPhone.
+struct PrivacyDot: View {
+    let kind: Activity.Kind
+
+    var body: some View {
+        Circle()
+            .fill(kind == .camera ? .green : .orange)
+            .frame(width: NotchGeometry.dotSize, height: NotchGeometry.dotSize)
+            .accessibilityElement()
+            .accessibilityLabel(kind == .camera ? "Camera in use" : "Microphone in use")
+    }
+}
+
 /// The same button macOS puts in the menu bar while an app sees the screen.
 struct ScreenSharingPill: View {
     nonisolated static let size = CGSize(width: 40, height: 23)
@@ -58,8 +71,7 @@ private struct ActivityLeading: View {
         switch activity.kind {
         case .media: ArtworkView(image: services.media.artwork, size: 22, radius: 6)
         case .recording: ScreenSharingPill()
-        case .camera: Image(systemName: "video.fill").foregroundStyle(.green).accessibilityLabel("Camera in use")
-        case .microphone: Image(systemName: "mic.fill").foregroundStyle(.orange).accessibilityLabel("Microphone in use")
+        case .camera, .microphone: PrivacyDot(kind: activity.kind)
         case .timer: Image(systemName: activity.isRinging ? "bell.fill" : activity.isPaused ? "pause.fill" : "timer").foregroundStyle(.orange).accessibilityLabel("Timer")
         case .download: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue).accessibilityLabel("Downloading \(activity.title)")
         case .meeting: Label(activity.title, systemImage: "video.fill").foregroundStyle(.green).lineLimit(1).padding(.horizontal, 8)
@@ -78,7 +90,8 @@ private struct ActivityTrailing: View {
             WaveformView(isPlaying: !activity.isPaused && !services.power.isSuspended, isLowPower: services.power.isLowPower)
                 .frame(width: 21, height: 16)
                 .accessibilityHidden(true)
-        case .recording, .camera, .microphone:
+        case .camera, .microphone: EmptyView()
+        case .recording:
             if let start = activity.startedAt { Text(start, style: .timer).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         case .timer:
             if activity.isRinging {

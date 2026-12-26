@@ -14,6 +14,13 @@ struct NotchRootView: View {
                     .offset(x: machine.size.width / 2 + NotchGeometry.bubbleGap + width / 2)
                     .transition(.offset(x: -(NotchGeometry.bubbleGap + width)).combined(with: .scale(scale: 0.4)).combined(with: .opacity))
             }
+            if let privacy = machine.privacy, !machine.state.isExpanded, machine.state != .siriAura {
+                let bubble = machine.state.detached.map { NotchGeometry.bubbleGap + geometry.bubbleWidth(for: $0) } ?? 0
+                PrivacyDot(kind: privacy.kind)
+                    .frame(height: machine.size.height)
+                    .offset(x: machine.size.width / 2 + bubble + NotchGeometry.bubbleGap + NotchGeometry.dotSize / 2)
+                    .transition(.scale(scale: 0.2).combined(with: .opacity))
+            }
             surface
         }
         .padding(.top, geometry.topGap)
