@@ -42,7 +42,10 @@ enum Snapshots {
             shot("\(name)-timer-stop", geometry, services, folder) { $0.setActivities([ringing, media]) }
             services.timer.cancel()
             shot("\(name)-shelf", geometry, services, folder) { $0.expand(.shelf) }
-            shot("\(name)-siri", geometry, services, folder) { $0.dock(width: 520, aura: true) }
+            let recording = Activity(kind: .recording, startedAt: .now)
+            shot("\(name)-screen", geometry, services, folder) { $0.setActivities([recording]) }
+            shot("\(name)-screen-media", geometry, services, folder) { $0.setActivities([recording, media]) }
+            shot("\(name)-siri", geometry, services, folder) { $0.dock(aura: true) }
         }
     }
 
