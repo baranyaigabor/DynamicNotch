@@ -7,8 +7,10 @@ import SwiftUI
 enum Snapshots {
     static func render(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        settings(to: folder)
-        wheel(to: folder)
+        // `-only timer` renders just the shots with that word in their name.
+        let only = UserDefaults.standard.string(forKey: "only")
+        if only == nil { settings(to: folder); wheel(to: folder) }
+        if only == nil || only == "timer" { timerWheels(to: folder) }
         if UserDefaults.standard.bool(forKey: "quick") { return }
         let services = AppServices.preview()
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
@@ -30,6 +32,15 @@ enum Snapshots {
             shot("\(name)-battery", geometry, services, folder) { $0.present(.battery(percent: 82, charging: true, pluggedIn: true)) }
             shot("\(name)-airpods", geometry, services, folder) { $0.present(.bluetooth(name: "AirPods Pro", symbol: "airpods", battery: 90, connected: true)) }
             shot("\(name)-home", geometry, services, folder) { $0.expand(.home) }
+            for (panel, label) in [(HomePanel.timer, "timer"), (.customTimer, "timer-custom")] {
+                shot("\(name)-\(label)", geometry, services, folder) { $0.expand(.home); $0.panel = panel }
+            }
+            services.timer.start(seconds: 0.01)
+            RunLoop.main.run(until: .now + 0.1)
+            let ringing = Activity(kind: .timer, isRinging: true)
+            shot("\(name)-timer-done", geometry, services, folder) { $0.setActivities([ringing, media]); $0.expand() }
+            shot("\(name)-timer-stop", geometry, services, folder) { $0.setActivities([ringing, media]) }
+            services.timer.cancel()
             shot("\(name)-shelf", geometry, services, folder) { $0.expand(.shelf) }
             shot("\(name)-siri", geometry, services, folder) { $0.dock(width: 520, aura: true) }
         }
@@ -95,8 +106,44 @@ enum Snapshots {
         window.orderOut(nil)
     }
 
+    /// Turns the real scroll views of the timer picker, then starts what they show.
+    static func timerWheels(to folder: URL) {
+        let services = AppServices.preview(), machine = NotchStateMachine(geometry: NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), restingSize: CGSize(width: 185, height: 32)))
+        machine.expand(.home)
+        machine.panel = .customTimer
+        let host = NSHostingView(rootView: NotchRootView(machine: machine).environment(services).background(.gray))
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 760, height: 250), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        func find(_ view: NSView) -> [NSScrollView] {
+            if let scroll = view as? NSScrollView, (scroll.documentView?.frame.height ?? 0) > 10_000 { return [scroll] }
+            return view.subviews.flatMap(find)
+        }
+        func save(_ name: String) {
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: name))
+        }
+        RunLoop.main.run(until: .now + 1)
+        save("timer-wheels-start.png")
+        let wheels = find(host).sorted { $0.convert(CGPoint.zero, to: nil).x < $1.convert(CGPoint.zero, to: nil).x }
+        print("TIMER wheels", wheels.count, "rows", wheels.map { ($0.documentView?.frame.height ?? 0) / NumberWheel.rowHeight },
+              "middle", wheels.map { NumberWheel.row(atMiddle: $0.contentView.bounds.midY) })
+        for (wheel, rows) in zip(wheels, [1.0, -5, 47]) {
+            wheel.contentView.scroll(to: CGPoint(x: 0, y: wheel.contentView.bounds.minY + rows * NumberWheel.rowHeight))
+            wheel.reflectScrolledClipView(wheel.contentView)
+        }
+        RunLoop.main.run(until: .now + 0.6)
+        // 0:02:00 turned by +1 h, -5 min and +47 s.
+        print("TIMER middle", wheels.map { NumberWheel.row(atMiddle: $0.contentView.bounds.midY) }, "expected", [2401, 5997, 6047])
+        save("timer-wheels-turned.png")
+        window.orderOut(nil)
+    }
+
     private static func shot(_ name: String, _ geometry: NotchGeometry, _ services: AppServices, _ folder: URL,
                              _ configure: (NotchStateMachine) -> Void) {
+        if let only = UserDefaults.standard.string(forKey: "only"), !name.contains(only) { return }
         let machine = NotchStateMachine(geometry: geometry)
         configure(machine)
         let size = CGSize(width: 760, height: 250)
