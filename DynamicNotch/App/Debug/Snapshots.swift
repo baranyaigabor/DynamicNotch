@@ -13,6 +13,7 @@ enum Snapshots {
         if only == nil || only == "timer" { timerWheels(to: folder) }
         if only == nil || only == "swipe" { scheduleWheel() }
         if only == nil || only == "shelf-pages" { shelfPages(to: folder) }
+        if only == nil || only == "clear-motion" { clearMotion(to: folder) }
         if only == nil || only == "mute-motion" { muteMotion(to: folder) }
         if only == nil || only == "lyrics-motion" { lyricsMotion(to: folder) }
         if only == nil || only == "home-motion" { homeMotion(to: folder) }
@@ -362,6 +363,55 @@ enum Snapshots {
         window.orderOut(nil)
         shelfSwipes(services)
         services.shelf.items.dropFirst(3).forEach(services.shelf.remove); report("11-three-left")
+    }
+
+    /// Clicks Clear with six files on the shelf and drops one more while they leave: that one has to stay.
+    static func clearMotion(to folder: URL) {
+        let services = AppServices.preview(), machine = NotchStateMachine(geometry: NotchGeometry(mode: .notch, screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), restingSize: CGSize(width: 185, height: 32)))
+        let files = FileManager.default.temporaryDirectory.appending(path: "clear-motion-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: files) }
+        func file(_ index: Int) -> URL {
+            let url = files.appending(path: "File \(index).txt")
+            try? Data("File \(index)".utf8).write(to: url)
+            return url
+        }
+        let size = CGSize(width: 760, height: 250), delays = [0, 0.1, 0.18, 0.26, 0.34, 0.45, 0.8]
+        let host = NSHostingView(rootView: NotchRootView(machine: machine).environment(services).background(.gray))
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        let surface = machine.geometry.size(for: .expanded(tab: .shelf))
+        let button = CGPoint(x: (size.width + surface.width) / 2 - 48, y: size.height - surface.height + 32)
+        let strip = NSImage(size: CGSize(width: size.width * 2, height: size.height * Double(delays.count)))
+        for (column, adds) in [false, true].enumerated() {
+            services.shelf.add((1...6).map(file))
+            machine.expand(.shelf)
+            RunLoop.main.run(until: .now + 1)
+            let start = Date.now
+            for (row, delay) in delays.enumerated() {
+                RunLoop.main.run(until: start + delay + 0.01)
+                if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    strip.lockFocus()
+                    bitmap.draw(in: CGRect(x: size.width * Double(column), y: size.height * Double(delays.count - 1 - row), width: size.width - 6, height: size.height - 6))
+                    strip.unlockFocus()
+                }
+                if row == 0 {
+                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        if let event = NSEvent.mouseEvent(with: type, location: button, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(event) }
+                    }
+                }
+                if row == 1, adds { services.shelf.add([file(7)]) }
+            }
+            print("CLEAR \(adds ? "with a new file" : "all"): left", services.shelf.items.map(\.name))
+        }
+        window.orderOut(nil)
+        if let data = strip.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) {
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "clear-motion.png"))
+        }
     }
 
     /// Trackpad swipes as the window gets them, sent only to a notch that cannot be seen. Off the displays nothing scrolls.

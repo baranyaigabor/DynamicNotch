@@ -2,7 +2,10 @@ import SwiftUI
 
 struct ShelfView: View {
     @Environment(AppServices.self) private var services
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var turnsFiles: Bool
+    /// Files on their way out after Clear.
+    @State private var leaving: Set<ShelfItem.ID> = []
 
     private var shelf: ShelfStore { services.shelf }
     private var airDropTargeted: Bool { services.dropZone == .airDrop }
@@ -34,32 +37,51 @@ struct ShelfView: View {
     }
 
     private var shelfZone: some View {
-        Group {
+        // Not a group: while the files make room for the hint, both are here.
+        ZStack {
             if shelf.items.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "tray.and.arrow.down").font(.system(size: 24)).foregroundStyle(.secondary)
                     Text("Drop files here").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)))
             } else {
                 VStack(spacing: 0) {
                     FileRow(files: services.settings.shelfOrder == .oldestFirst ? shelf.items : shelf.items.reversed(),
-                            newest: services.settings.shelfOrder == .oldestFirst ? .trailing : .leading)
+                            newest: services.settings.shelfOrder == .oldestFirst ? .trailing : .leading, leaving: leaving)
                     HStack {
                         Text("^[\(shelf.items.count) file](inflect: true)").foregroundStyle(.secondary)
                         Spacer()
                         Button("AirDrop All") { AirDropService.send(shelf.items.map(\.url)) }
-                        Button("Clear") { shelf.removeAll() }
+                        Button("Clear", action: clear)
                     }
                     .font(.system(size: 11, weight: .medium))
                     .buttonStyle(CapsuleButtonStyle(tint: .white.opacity(0.16)))
                     .padding(.horizontal, 12)
                     .padding(.bottom, 9)
                     .frame(height: ShelfZone.buttonsHeight, alignment: .bottom)
+                    .opacity(leaving.isEmpty ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: leaving.isEmpty)
                 }
+                .allowsHitTesting(leaving.isEmpty)
             }
         }
         .modifier(DropZone(targeted: shelfTargeted))
+    }
+
+    /// The files shrink away one after the other, then the hint takes their place.
+    /// Only what was here at the click goes: a file dropped meanwhile stays.
+    private func clear() {
+        guard leaving.isEmpty else { return }
+        Haptics.tap(services.settings)
+        let files = shelf.items
+        leaving = Set(files.map(\.id))
+        Task {
+            try? await Task.sleep(for: .seconds(Leaving.time(files: FileRow.page)))
+            withAnimation(.smooth(duration: 0.3)) { shelf.remove(files) }
+            leaving = []
+        }
     }
 }
 
@@ -70,6 +92,7 @@ private struct FileRow: View {
     let files: [ShelfItem]
     /// The end where new files arrive.
     let newest: Edge
+    let leaving: Set<ShelfItem.ID>
     @State private var position = ScrollPosition(edge: .leading)
     /// Index of the leftmost file, read from the scroll offset.
     @State private var first = 0
@@ -89,10 +112,12 @@ private struct FileRow: View {
             ScrollView(.horizontal) {
                 // Not lazy: that one guesses where it starts, and the row stood a few points off.
                 HStack(spacing: Self.spacing) {
-                    ForEach(files) { file in
-                        ShelfItemView(item: file).containerRelativeFrame(.horizontal) { [isPaged] width, _ in
-                            isPaged ? (width - Self.spacing * CGFloat(Self.page - 1)) / CGFloat(Self.page) : ShelfItemView.width
-                        }
+                    ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
+                        ShelfItemView(item: file)
+                            .modifier(Leaving(leaves: leaving.contains(file.id), place: min(max(index - first, 0), Self.page - 1)))
+                            .containerRelativeFrame(.horizontal) { [isPaged] width, _ in
+                                isPaged ? (width - Self.spacing * CGFloat(Self.page - 1)) / CGFloat(Self.page) : ShelfItemView.width
+                            }
                     }
                 }
                 .frame(maxHeight: .infinity)
@@ -134,8 +159,27 @@ private struct FileRow: View {
         }
         .buttonStyle(.plain)
         .disabled(isAtEnd)
-        .opacity(isAtEnd ? 0.3 : 1)
+        .opacity(!leaving.isEmpty ? 0 : isAtEnd ? 0.3 : 1)
+        .animation(.easeOut(duration: 0.2), value: leaving.isEmpty)
         .accessibilityLabel(label)
+    }
+}
+
+/// A file shrinks and fades, a moment after the one to its left.
+private struct Leaving: ViewModifier {
+    let leaves: Bool, place: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let duration = 0.2, delay = 0.04
+
+    /// Until the last one is gone.
+    static func time(files: Int) -> Double { duration + delay * Double(files - 1) }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(leaves && !reduceMotion ? 0.4 : 1)
+            .blur(radius: leaves && !reduceMotion ? 6 : 0)
+            .opacity(leaves ? 0 : 1)
+            .animation(leaves ? .easeIn(duration: Self.duration).delay(Self.delay * Double(place)) : nil, value: leaves)
     }
 }
 

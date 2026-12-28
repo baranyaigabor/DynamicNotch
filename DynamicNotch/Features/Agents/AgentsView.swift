@@ -326,8 +326,8 @@ struct AgentsView: View {
                     draft.mayEdit = false
                 } else if draft.folder != nil {
                     draft.mayEdit = true
-                } else if pickFolder() {
-                    draft.mayEdit = true
+                } else {
+                    pickFolder { draft.mayEdit = true }
                 }
             } label: {
                 HStack(spacing: 3) {
@@ -407,20 +407,18 @@ struct AgentsView: View {
         return "Send to \(provider.title)"
     }
 
-    @discardableResult
-    private func pickFolder() -> Bool {
-        let panel = NSOpenPanel()
+    private func pickFolder(then: @escaping @MainActor () -> Void = {}) {
+        let panel = NSOpenPanel(), screen = PopupScreen.clicked
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Choose"
         if let existing = draft.folder { panel.directoryURL = existing }
-        NSApp.activate()
-        // The notch closes while the pointer is in the file dialog, so bring the draft back afterwards.
-        defer { services.reveal() }
-        guard panel.runModal() == .OK, let url = panel.url else { return false }
-        draft.folder = url
-        return true
+        PopupScreen.open(panel, on: screen) { urls in
+            if let url = urls.first { draft.folder = url; then() }
+            // The notch closes while the pointer is in the file dialog, so bring the draft back afterwards.
+            services.reveal(on: screen)
+        }
     }
 
     private func send() {

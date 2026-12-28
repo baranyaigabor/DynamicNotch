@@ -79,6 +79,6 @@ struct AgentSettings: View {
         // The link stays valid when the tool updates itself, its target would not.
         panel.resolvesAliases = false
         panel.message = "Choose the \(provider.title) command line tool."
-        if panel.runModal() == .OK, let url = panel.url { services.agents.setCustomPath(url, for: provider) }
+        PopupScreen.open(panel, on: PopupScreen.clicked) { if let url = $0.first { services.agents.setCustomPath(url, for: provider) } }
     }
 }

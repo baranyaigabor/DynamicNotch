@@ -33,7 +33,11 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.center()
     }
 
-    func show() { NSApp.activate(); window.makeKeyAndOrderFront(nil) }
+    func show(on screen: NSScreen?) {
+        PopupScreen.move(window, to: screen)
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
 
     #if DEBUG
     var snapshotWindow: NSWindow { window }

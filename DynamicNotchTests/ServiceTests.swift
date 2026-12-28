@@ -136,7 +136,7 @@ struct PersistenceTests {
         #expect(shelf.items.count == 2)
         try FileManager.default.removeItem(at: b)
         #expect(ShelfStore(defaults: store).items.map(\.name) == ["a.txt"])
-        shelf.removeAll()
+        shelf.remove(shelf.items)
         #expect(shelf.items.isEmpty && ShelfStore(defaults: store).items.isEmpty)
     }
 }

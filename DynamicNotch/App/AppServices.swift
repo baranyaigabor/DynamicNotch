@@ -281,15 +281,14 @@ final class AppServices {
     }
 
     /// Opening the app while it runs opens the notch on the display with the pointer.
-    func reveal() {
-        let id = NSScreen.containing(NSEvent.mouseLocation)?.displayID
-        (id.flatMap { windows[$0] } ?? windows.values.first)?.reveal()
+    func reveal(on screen: NSScreen? = PopupScreen.clicked) {
+        (screen?.displayID.flatMap { windows[$0] } ?? windows.values.first)?.reveal()
     }
 
     // MARK: Windows
 
     func showSettings() {
         if settingsWindow == nil { settingsWindow = SettingsWindow(services: self) { [weak self] in self?.settingsWindow = nil } }
-        settingsWindow?.show()
+        settingsWindow?.show(on: PopupScreen.clicked)
     }
 }
