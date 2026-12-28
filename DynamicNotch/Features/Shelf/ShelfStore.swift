@@ -42,7 +42,7 @@ final class ShelfStore {
         persist()
     }
 
-    func removeAll() { items.forEach(remove) }
+    func remove(_ files: [ShelfItem]) { files.forEach(remove) }
 
     func loadThumbnails() {
         for item in items where item.thumbnail == nil {
@@ -85,15 +85,54 @@ final class ShelfStore {
 final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSource {
     static let shared = QuickLookController()
     private var url: URL?
+    private var screen: NSScreen?
+    private var observer: (any NSObjectProtocol)?
+    private var placing: Task<Void, Never>?
+    private var isMoving = false
 
     func toggle(_ url: URL) {
         guard let panel = QLPreviewPanel.shared() else { return }
         if panel.isVisible, self.url == url { panel.orderOut(nil); return }
         self.url = url
+        screen = PopupScreen.clicked
         NSApp.activate()
         panel.dataSource = self
         panel.reloadData()
+        keepInPlace(panel)
+        PopupScreen.move(panel, to: screen)
         panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// Quick Look goes to the display of the active app when it opens and again when the file has loaded.
+    /// Both come with a new size. After that the panel is the user's to move.
+    private func keepInPlace(_ panel: NSPanel) {
+        placing?.cancel()
+        if observer == nil {
+            observer = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.bringBack() }
+            }
+        }
+        placing = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self, let observer = self.observer else { return }
+            NotificationCenter.default.removeObserver(observer)
+            self.observer = nil
+        }
+    }
+
+    /// While it opens it stays where it is for 0.2 seconds, whatever its frame says.
+    /// So it is out of sight for a moment and moved again after that.
+    private func bringBack() {
+        guard !isMoving, let panel = QLPreviewPanel.shared(), let screen, NSScreen.containing(CGPoint(x: panel.frame.midX, y: panel.frame.midY)) != screen else { return }
+        isMoving = true
+        panel.alphaValue = 0
+        PopupScreen.move(panel, to: screen)
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            PopupScreen.move(panel, to: screen)
+            panel.alphaValue = 1
+            isMoving = false
+        }
     }
 
     func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { url == nil ? 0 : 1 }

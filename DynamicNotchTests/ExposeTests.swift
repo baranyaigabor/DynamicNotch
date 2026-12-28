@@ -126,6 +126,16 @@ import Testing
         #expect(!area.contains(CGPoint(x: 500, y: 1100)))
     }
 
+    @Test func popupsOpenOnTheClickedDisplay() {
+        // Upright, to the left of the main display and reaching below it.
+        let screen = CGRect(x: -1080, y: -244, width: 1080, height: 1920), visible = CGRect(x: -1080, y: -244, width: 1080, height: 1890)
+        #expect(PopupScreen.origin(for: CGRect(x: 1000, y: 500, width: 560, height: 440), on: screen, visible: visible) == CGPoint(x: -820, y: 481))
+        // Moved by the user, but on that display.
+        #expect(PopupScreen.origin(for: CGRect(x: -900, y: 100, width: 560, height: 440), on: screen, visible: visible) == nil)
+        // Too tall: the title bar has to stay in reach.
+        #expect(PopupScreen.origin(for: CGRect(x: 1000, y: 0, width: 560, height: 2000), on: screen, visible: visible) == CGPoint(x: -820, y: -354))
+    }
+
     @Test func droppingLeftSendsAndDroppingRightKeeps() {
         let surface = CGRect(x: 500, y: 900, width: 680, height: 217)
         #expect(ShelfZone(at: CGPoint(x: 560, y: 960), in: surface) == .airDrop)

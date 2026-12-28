@@ -104,6 +104,7 @@
 		B25BBF1DCFBA0366EC1B8F25 /* AgentProcess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF26FCA0BC005B9BA4333CF /* AgentProcess.swift */; };
 		B63EB5D14B5999ECF56D0DD0 /* ReminderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F88B2E0B9B8684631286A8E4 /* ReminderTests.swift */; };
 		B69B371586FB588AE298EC85 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2E1BF5706BDD9708DBC565A /* ShelfStore.swift */; };
+		B6A7BB4601CA8468A19E37C9 /* PopupScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C36F898810911EBC6E3AB70 /* PopupScreen.swift */; };
 		B74CEA0F34239D3381D2F04C /* AirDropService.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADAC71487D3EAC65ADD8623F /* AirDropService.swift */; };
 		BF3F2B355562A27F1FEA64A9 /* MicMuteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F1D3BFBB2843EF4E9D78C7 /* MicMuteViews.swift */; };
 		C14E3CB6D18376D8C73A2A41 /* SiriAuraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 567FA05374FBD109FBC1EE5B /* SiriAuraView.swift */; };
@@ -193,6 +194,7 @@
 		190D130901136BB909C68E9C /* IslandStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandStyles.swift; sourceTree = "<group>"; };
 		1A0F5069257992BFCC4E066C /* EventProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventProbe.swift; sourceTree = "<group>"; };
 		1B551D01D2DDABF5FF970589 /* env.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = env.h; sourceTree = "<group>"; };
+		1C36F898810911EBC6E3AB70 /* PopupScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupScreen.swift; sourceTree = "<group>"; };
 		1EF50E47AC7C9C824A8C100E /* ExposeProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposeProbe.swift; sourceTree = "<group>"; };
 		1F5332191D5E92664292D50C /* LyricsClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsClock.swift; sourceTree = "<group>"; };
 		230B42EA1DF3FA1DFFAA52A9 /* MicMuteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicMuteTests.swift; sourceTree = "<group>"; };
@@ -635,6 +637,7 @@
 				66DB98D3492FA9C0B8C7DE4B /* NotchRootView.swift */,
 				C7D387E66C72961C4D26836D /* NotchStateMachine.swift */,
 				BF5A593288B75474E2C488CC /* NotchWindowController.swift */,
+				1C36F898810911EBC6E3AB70 /* PopupScreen.swift */,
 			);
 			path = Window;
 			sourceTree = "<group>";
@@ -1004,6 +1007,7 @@
 				07868A24C7318859E79D18CB /* NumberWheel.swift in Sources */,
 				EB663938D3C79B20DD5A1354 /* Permissions.swift in Sources */,
 				B0F03E8BC2ED976B481EA7C6 /* PillShape.swift in Sources */,
+				B6A7BB4601CA8468A19E37C9 /* PopupScreen.swift in Sources */,
 				1D99AD387B807F490EA11910 /* PowerStateMonitor.swift in Sources */,
 				C23E0C4D153943D82C4D965D /* PrivacyMonitor.swift in Sources */,
 				FDDD894BCD6FE6F30F91884E /* ReminderParser.swift in Sources */,
